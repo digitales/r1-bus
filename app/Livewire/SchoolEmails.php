@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Livewire;
+
+use App\School\SchoolInbox;
+use App\School\SchoolStore;
+use App\School\WeekExtraction;
+use Carbon\CarbonImmutable;
+use Illuminate\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+class SchoolEmails extends Component
+{
+    public string $pasted = '';
+
+    public string $pastedDate = '';
+
+    #[Locked]
+    public ?string $reviewing = null;
+
+    public array $form = [];
+
+    public ?string $problem = null;
+
+    public ?string $notice = null;
+
+    public function mount(SchoolStore $store): void
+    {
+        $store->pruneEmails();
+        $this->pastedDate = $this->today();
+    }
+
+    public function paste(SchoolInbox $inbox, SchoolStore $store): void
+    {
+        $this->validate([
+            'pasted' => ['required', 'string', 'max:200000'],
+            'pastedDate' => ['required', 'date_format:Y-m-d'],
+        ], attributes: ['pasted' => 'email text', 'pastedDate' => 'sent date']);
+
+        // Pasting here is its own permission, so the sender list does not apply.
+        $email = $inbox->receive([
+            'message_id' => 'pasted:'.sha1($this->pastedDate.$this->pasted),
+            'senders' => [],
+            'subject' => 'Pasted email',
+            'text' => $this->pasted,
+            'sent_at' => CarbonImmutable::parse($this->pastedDate.' 12:00', config('bus.timezone'))->getTimestamp(),
+            'attachments' => 0,
+        ]);
+
+        if ($email['status'] === 'ignored') {
+            $email = $inbox->read($email);
+        }
+
+        $this->pasted = '';
+        $this->pastedDate = $this->today();
+        $this->open($store, $email['id']);
+    }
+
+    public function read(SchoolInbox $inbox, SchoolStore $store, string $id): void
+    {
+        if ($email = $store->email($id)) {
+            $inbox->read($email);
+            $this->open($store, $id);
+        }
+    }
+
+    public function open(SchoolStore $store, string $id): void
+    {
+        $this->close();
+        $email = $store->email($id);
+
+        if ($email === null || $email['extraction'] === null) {
+            $this->problem = $email['problem'] ?? null;
+
+            return;
+        }
+
+        $this->reviewing = $id;
+        $this->form = $email['extraction'];
+
+        foreach (WeekExtraction::TOPICS as $topic) {
+            $this->form[$topic] ??= ['text' => '', 'detail' => '', 'quote' => null];
+        }
+    }
+
+    public function close(): void
+    {
+        $this->reset('reviewing', 'form', 'problem', 'notice');
+        $this->resetValidation();
+    }
+
+    public function addEvent(): void
+    {
+        $this->form['events'][] = ['date' => '', 'title' => '', 'time' => '', 'detail' => '', 'kind' => 'event', 'quote' => null];
+    }
+
+    public function dropRow(string $list, int $index): void
+    {
+        if (in_array($list, ['events', 'weekly'], true)) {
+            unset($this->form[$list][$index]);
+            $this->form[$list] = array_values($this->form[$list]);
+        }
+    }
+
+    public function approve(SchoolStore $store): void
+    {
+        if ($this->reviewing === null) {
+            return;
+        }
+
+        $this->validate([
+            'form.week_commencing' => ['nullable', 'date_format:Y-m-d'],
+            'form.events.*.date' => ['required', 'date_format:Y-m-d'],
+            'form.events.*.title' => ['required', 'string', 'max:60'],
+            'form.events.*.time' => ['nullable', 'date_format:H:i', 'required_if:form.events.*.kind,early_finish'],
+            'form.weekly.*.title' => ['required', 'string', 'max:60'],
+        ], [
+            'form.events.*.time.required_if' => 'An early finish needs a time.',
+        ], [
+            'form.week_commencing' => 'week',
+            'form.events.*.date' => 'event date',
+            'form.events.*.title' => 'event title',
+            'form.events.*.time' => 'event time',
+            'form.weekly.*.title' => 'weekly reminder',
+        ]);
+
+        $extraction = WeekExtraction::clean($this->form);
+
+        if ($extraction['week_commencing'] === null && array_filter(array_intersect_key($extraction, array_flip(WeekExtraction::TOPICS)))) {
+            $this->addError('form.week_commencing', 'Say which week the book, phonics and maths are for.');
+
+            return;
+        }
+
+        $store->publish($extraction, $this->reviewing);
+        $this->close();
+        $this->notice = 'Approved. The reader shows it at its next refresh.';
+    }
+
+    public function discard(SchoolStore $store, string $id): void
+    {
+        $store->deleteEmail($id);
+        $this->close();
+    }
+
+    public function removeEvent(SchoolStore $store, string $id): void
+    {
+        $store->removeEvent($id);
+    }
+
+    public function removeWeekly(SchoolStore $store, string $id): void
+    {
+        $store->removeWeekly($id);
+    }
+
+    public function render(SchoolStore $store): View
+    {
+        return view('livewire.school-emails', [
+            'emails' => $store->emails(),
+            'email' => $this->reviewing === null ? null : $store->email($this->reviewing),
+            'events' => collect($store->events())->where('date', '>=', $this->today())->sortBy('date')->values(),
+            'weekly' => $store->weekly(),
+            'topics' => WeekExtraction::TOPICS,
+        ]);
+    }
+
+    private function today(): string
+    {
+        return CarbonImmutable::now(config('bus.timezone'))->format('Y-m-d');
+    }
+}

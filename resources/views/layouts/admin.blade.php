@@ -23,7 +23,15 @@
         .loading { color: #71717a; margin: 8px 0 0; }
         .actions { display: flex; gap: 8px; margin: 12px 0 0; }
         .row { display: flex; gap: 8px; }
-        input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #a1a1aa; border-radius: 6px; font-size: 16px; }
+        input, select, textarea { flex: 1; min-width: 0; padding: 10px; border: 1px solid #a1a1aa; border-radius: 6px; font-size: 16px; font-family: inherit; background: #fff; color: inherit; }
+        .card form > input, .direction > input, textarea { display: block; width: 100%; margin-bottom: 8px; }
+        .direction .row { margin-bottom: 8px; }
+        .item { align-items: center; justify-content: space-between; margin-top: 8px; }
+        .gap { margin-top: 24px; }
+        .mono { font-family: ui-monospace, monospace; font-size: 13px; }
+        .quote { margin: 0 0 8px; font-size: 14px; }
+        .email { white-space: pre-wrap; font-size: 14px; }
+        .lines { white-space: pre-wrap; }
         label { display: block; margin: 12px 0 4px; font-weight: 600; }
         button { padding: 10px 14px; border: 0; border-radius: 6px; background: #18181b; color: #fff; font-size: 15px; cursor: pointer; }
         button.plain { background: #e4e4e7; color: #18181b; }

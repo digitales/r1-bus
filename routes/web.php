@@ -21,5 +21,6 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::view('/admin', 'admin')->name('admin');
+    Route::view('/admin/reader', 'reader')->name('reader');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });

@@ -4,7 +4,7 @@ Live TfL bus arrivals on a Rabbit R1, for the stops you wait at on the way out a
 
 The R1 loads one small web page, 240 by 282 pixels, served by this Laravel app. Inside a period the page asks the app for arrivals every 20 seconds. The app asks TfL, caches the answer, and sends back the next buses for the right stop.
 
-There is no database. The stops, the R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk.
+There is no database. The stops, the R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
 
 ## How it behaves
 
@@ -103,7 +103,88 @@ Point the R1 camera at the QR code. The creation appears on the device. Open it 
 
 The token in the R1 link is the only thing protecting the page. Anyone with the link or the QR code can see your bus times. If it leaks, press "Regenerate" on the admin page. The old link stops working at once, so make a new QR code and scan it again.
 
-## Change the times
+## Lock screen reader
+
+The same app can feed an Xteink X4 Pro. The reader shows buses at the start and end of the school day and the school week in between, on its lock screen. The site decides what to show and the reader only draws it.
+
+| When | Shows |
+| --- | --- |
+| Inside a bus period on a school day | The next buses, refreshed every minute |
+| Between the morning and afternoon periods | The week: dates, book, phonics and maths |
+| Before the first period | What today needs |
+| After the last period, if tomorrow is a school day | What tomorrow needs |
+| Weekends and holidays | When school is back |
+
+An approved early finish moves the afternoon periods by the same amount.
+
+### Settings
+
+Sign in and open `/admin/reader`. The settings are JSON, kept in `school.json` next to `bus.json` on the private disk. They say where a child will be and when, so do not commit real ones.
+
+```json
+{
+    "class": "Reception",
+    "terms": [{ "start": "2027-01-04", "end": "2027-02-12" }],
+    "closed": ["2027-01-22"],
+    "normal_finish": "15:15",
+    "stops": {
+        "out": {
+            "naptan_id": "490000007F",
+            "name": "Angel Station",
+            "letter": "F",
+            "heading": "To Holborn",
+            "routes": ["19", "38"]
+        }
+    },
+    "periods": [
+        { "start": "08:20", "end": "09:00", "stop": "out" },
+        { "start": "14:30", "end": "15:15", "stop": "out", "follows_finish": true }
+    ],
+    "allowed_senders": ["school.example", "you@example.com"]
+}
+```
+
+- `routes` limits the buses shown. Leave it empty for every route.
+- `follows_finish` marks the periods that move when school finishes early.
+- `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
+
+### School emails
+
+A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/reader`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
+
+Set these on the host:
+
+```
+OPENROUTER_API_KEY=your-key
+OPENROUTER_MODEL=anthropic/claude-haiku-5.5
+SCHOOL_INBOUND_SECRET=a-long-random-string
+```
+
+You can paste an email into the page straight away. To forward them instead, deploy the worker in `email-worker/`. It needs a domain whose email goes through Cloudflare Email Routing:
+
+1. Put the site's address in `email-worker/wrangler.toml`.
+2. Run `npm install`, `npx wrangler secret put INBOUND_SECRET` with the same secret, and `npm run deploy` in `email-worker/`.
+3. In Cloudflare, under Email Routing, send a hard-to-guess address to the `school-email` worker.
+4. Forward school emails to it. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
+
+Attachments are not read. The review page says when there were some.
+
+### The reader app
+
+`reader/app/` is a mini app for the reader's own XTOS Licorice firmware, build 26111201 or later. Nothing is flashed. It is plain Lua and has to be packed as an `.xtapp` file, for example with `xtpack.py` from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps), which is unofficial:
+
+```sh
+python xtpack.py path/to/r1-bus/reader/app -o howsmycommute.xtapp
+```
+
+1. Copy `howsmycommute.xtapp` to the root of the reader's SD card and open it from All Files to install it. If the Ink App menu is missing, tap Model ten times under Settings, About.
+2. Save the two lines from "Connect the reader" on the admin page as `howsmycommute.txt` in `XTApps/howsmycommute/files/` on the card.
+3. Set Settings, Display, Off wallpaper to Default.
+4. Open the app and tap "Use as lock screen".
+
+The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
+
+## Change the R1 times
 
 Periods, weekdays and limits live in `config/bus.php`.
 
@@ -120,6 +201,8 @@ Periods, weekdays and limits live in `config/bus.php`.
 ```sh
 ./vendor/bin/pest   # the Laravel app
 npm test            # the R1 page script, Node only, no install needed
+lua reader/test/run.lua                          # the reader app, Lua 5.4 or 5.5
+(cd email-worker && npm install && npm test)     # the email worker
 ```
 
-Run both. The Pest suite points the default database connection at nothing, so any code that reaches for a database fails. The page script tests load the script out of `resources/views/r1.blade.php` and run it against a fake DOM, so a change to the R1 screen can break them while Pest stays green.
+Run them all. The reader tests use a stand-in for the device, so they check the app's logic and not the firmware. The Pest suite points the default database connection at nothing, so any code that reaches for a database fails. The page script tests load the script out of `resources/views/r1.blade.php` and run it against a fake DOM, so a change to the R1 screen can break them while Pest stays green.

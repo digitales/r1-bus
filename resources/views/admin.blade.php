@@ -8,5 +8,6 @@
             <button type="submit" class="plain">Sign out</button>
         </form>
     </div>
+    <p><a href="{{ route('reader') }}">Lock screen reader and school emails</a></p>
     <livewire:stop-schedule-editor />
 @endsection

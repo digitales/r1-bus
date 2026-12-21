@@ -1,0 +1,149 @@
+-- lua reader/test/run.lua   (from the repository root, Lua 5.4 or 5.5)
+package.path = 'reader/app/?.lua;reader/test/?.lua;' .. package.path
+local host = require('host')
+
+local LOCK, APP = 'reader/app/lockscreen.lua', 'reader/app/index.lua'
+local NOW = 1791184860 -- 2026-10-05 08:21 in London, an hour ahead of UTC
+local CONFIG = 'url=https://example.test/api/reader/screen\ntoken=abc123\n'
+local failed, count = 0, 0
+
+local function test(name, fn)
+  count = count + 1
+  local ok, err = pcall(fn)
+  if not ok then failed = failed + 1; print('FAIL ' .. name .. '\n     ' .. tostring(err)) end
+end
+local function has(text, want) assert(text:find(want, 1, true), 'no "' .. want .. '" in:\n' .. text) end
+local function lacks(text, bad) assert(not text:find(bad, 1, true), 'unexpected "' .. bad .. '" in:\n' .. text) end
+local function same(a, b) assert(a == b, tostring(a) .. ' is not ' .. tostring(b)) end
+
+local function screen(over)
+  local s = { version = 1, mode = 'buses', heading = 'To Holborn', subheading = 'Angel, Stop F', rows = {}, topics = {},
+    buses = { { route = '73', destination = 'Oxford Circus', due_at = NOW + 250, minutes = 4 } },
+    updated = '08:21', generated_at = NOW, refresh_seconds = 60 }
+  for k, v in pairs(over or {}) do s[k] = v end
+  return s
+end
+local function start(file, over, opts)
+  opts = opts or {}
+  opts.files = opts.files or { ['howsmycommute.txt'] = CONFIG }
+  opts.now, opts.offset = opts.now or NOW, 3600
+  if opts.reply == nil then opts.reply = { 200, host.encode(screen(over)) } end
+  if opts.reply == false then opts.reply = nil end
+  return host.start(file, opts)
+end
+local function cached(over, day)
+  return { ['howsmycommute.txt'] = CONFIG,
+    ['screen.json'] = host.encode({ screen = screen(over), day = day or (NOW + 3600) // 86400 }) }
+end
+
+test('the lock screen asks with the token, draws the answer and sleeps as told', function()
+  local h = start(LOCK)
+  same(h.requests[1].url, 'https://example.test/api/reader/screen')
+  same(h.requests[1].headers['Authorization'], 'Bearer abc123')
+  same(h.interval, 60)
+  same(h.done, 1)
+  local t = h.draw()
+  has(t, 'To Holborn'); has(t, '73'); has(t, 'Oxford Circus'); has(t, 'min'); has(t, 'Updated 08:21')
+end)
+
+test('minutes count down from the due time while the clock moves', function()
+  local h = start(LOCK, { buses = { { route = '73', destination = 'X', due_at = NOW + 70, minutes = 1 } } })
+  h.now = NOW + 30
+  has(h.draw(), 'due')
+  h.now = NOW + 90
+  local t = h.draw()
+  lacks(t, '73'); has(t, 'No buses due.')
+end)
+
+test('a failed try keeps recent buses, says so, and tries again soon', function()
+  local h = start(LOCK, nil, { files = cached({ refresh_seconds = 1800 }), reply = false, now = NOW + 60 })
+  same(h.interval, 300)
+  local t = h.draw()
+  has(t, 'Oxford Circus'); has(t, 'Offline')
+end)
+
+test('old buses are never shown', function()
+  local h = start(LOCK, nil, { files = cached(), reply = false, now = NOW + 181 })
+  local t = h.draw()
+  has(t, 'No connection'); lacks(t, 'Oxford Circus')
+end)
+
+test('a screen from yesterday is never shown as today', function()
+  local h = start(LOCK, nil, { files = cached({ mode = 'day', heading = 'Tomorrow' }), reply = false, now = NOW + 86400 })
+  local t = h.draw()
+  has(t, 'No connection'); lacks(t, 'Tomorrow')
+end)
+
+test('a wrong token is explained', function()
+  local h = start(LOCK, nil, { reply = { 401, '{}' } })
+  has(h.draw(), 'token is not right')
+end)
+
+test('a page that is not JSON does not replace the last screen', function()
+  local h = start(LOCK, nil, { files = cached(), reply = { 200, '<html>' } })
+  has(h.draw(), 'Oxford Circus')
+end)
+
+test('without a settings file nothing is sent and the screen says what to do', function()
+  local h = start(LOCK, nil, { files = {} })
+  same(#h.requests, 0)
+  has(h.draw(), 'Copy howsmycommute.txt')
+end)
+
+test('a plain http address is refused, so the token is never sent in the clear', function()
+  local h = start(LOCK, nil, { files = { ['howsmycommute.txt'] = 'url=http://example.test\ntoken=abc' } })
+  same(#h.requests, 0)
+  has(h.draw(), 'https://')
+end)
+
+test('a session without Wi-Fi draws the last screen and keeps its pace', function()
+  local h = start(LOCK, nil, { files = cached({ refresh_seconds = 900 }), net = false })
+  same(h.interval, 900)
+  has(h.draw(), 'Oxford Circus')
+end)
+
+test('the sleep stays inside what the reader accepts', function()
+  same(start(LOCK, { refresh_seconds = 5 }).interval, 30)
+  same(start(LOCK, { refresh_seconds = 99999 }).interval, 3600)
+end)
+
+test('the week shows dates, topics and the footer, and copes with nulls', function()
+  local body = [[{"mode":"week","heading":"Week of 5 Oct","subheading":null,"buses":[],"message":null,
+    "rows":[{"label":"Fri 9","text":"School finishes 13:45","detail":null,"style":"alert"},
+            {"label":"Wed 7","text":"Return book pack","detail":"In the blue bag","style":"plain"}],
+    "topics":[{"label":"Focus book","text":"A made-up book","detail":null}],
+    "footer":"Next buses 14:30","updated":"10:00","generated_at":1791184860,"refresh_seconds":1800}]]
+  local t = start(LOCK, nil, { reply = { 200, body } }).draw()
+  for _, want in ipairs({ 'School finishes 13:45', 'In the blue bag', 'FOCUS BOOK', 'A made-up book', 'Next buses 14:30' }) do has(t, want) end
+end)
+
+test('nothing is drawn off the screen, however long the text', function()
+  local rows, topics = {}, {}
+  for i = 1, 12 do rows[i] = { label = 'Wed 7', text = ('long words here '):rep(12), detail = ('more '):rep(40), style = 'alert' } end
+  for i = 1, 3 do topics[i] = { label = 'Maths', text = ('counting '):rep(20), detail = ('again '):rep(40) } end
+  local h = start(LOCK, { mode = 'week', buses = {}, rows = rows, topics = topics })
+  h.draw()
+  for _, d in ipairs(h.drawn) do
+    if d[1] == 'text' then assert(d[3] <= 780 and d[2] >= 0 and d[2] <= 480, d[4]) end
+  end
+end)
+
+test('the app refreshes and turns the lock screen on and off', function()
+  local h = start(APP)
+  has(h.draw(), 'Use as lock screen')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 300, y = 750 })
+  same(h.default, true); has(h.draw(), 'Lock screen: on')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 60, y = 750 })
+  same(#h.requests, 2)
+end)
+
+test('a second refresh waits for the first', function()
+  local h = start(APP, nil, { wait = true })
+  has(h.draw(), 'Updating')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 60, y = 750 })
+  same(#h.requests, 1)
+  h.answer(); has(h.draw(), 'Refresh')
+end)
+
+print(string.format('%d tests, %d failed', count, failed))
+os.exit(failed == 0)
