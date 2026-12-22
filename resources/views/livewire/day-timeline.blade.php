@@ -32,7 +32,7 @@
                         aria-pressed="{{ $selected === $block['index'] ? 'true' : 'false' }}" aria-describedby="timeline-keys" class="timeline-block">
                         <span data-edge="start"></span>
                         <span class="shrink-0 font-medium tabular-nums" data-time>{{ $block['time'] }}</span>
-                        <span class="min-w-0 truncate">{{ $block['label'] }}</span>
+                        <span class="min-w-0 truncate">{{ $block['label'] }}{{ $block['every_day'] ? ', every day' : '' }}</span>
                         @if ($block['check'] !== '')
                             <span class="ml-auto shrink-0 max-sm:sr-only">every {{ $block['check'] }} min</span>
                         @endif
@@ -109,6 +109,12 @@
                             <input type="checkbox" name="block-follows" wire:model.live="form.periods.{{ $selected }}.follows_finish" class="size-5 accent-neutral-950 sm:size-4">
                             Moves with an early finish
                         </label>
+                        @if ($open['view'] === ReaderView::Trains->value)
+                            <label class="flex items-center gap-2 text-base/6 sm:text-sm/6">
+                                <input type="checkbox" name="block-every-day" wire:model.live="form.periods.{{ $selected }}.every_day" class="size-5 accent-neutral-950 sm:size-4">
+                                Also on weekends and holidays
+                            </label>
+                        @endif
                         <div class="flex justify-between gap-2">
                             <x-button wire:click="$set('selected', null)">Done</x-button>
                             <x-button variant="ghost" icon="trash" wire:click="removeBlock({{ $selected }})">Remove block</x-button>

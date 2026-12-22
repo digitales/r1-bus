@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
  */
 final readonly class SchoolHistory
 {
-    public function __construct(private SchoolStore $store) {}
+    public function __construct(private SchoolStore $store, private ReminderStore $own) {}
 
     /**
      * Every week something is known about, newest first.
@@ -69,6 +69,7 @@ final readonly class SchoolHistory
             'school' => $school,
             'items' => [
                 ...array_map(fn (array $event) => ['title' => $event['title'], 'time' => $event['time'], 'detail' => $event['detail'], 'kind' => $event['kind']], array_values($events)),
+                ...array_map(fn (array $own) => ['title' => $own['title'], 'time' => $own['time'], 'detail' => null, 'kind' => 'own'], $this->own->on($day, $school)),
                 ...array_map(fn (array $rule) => ['title' => $rule['title'], 'time' => null, 'detail' => null, 'kind' => 'weekly'], $reminders),
             ],
         ];

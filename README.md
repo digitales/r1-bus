@@ -30,6 +30,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
+- `/admin/reminders` is where you add your own reminders, for one day or every week.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
@@ -132,7 +133,7 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 | Between two bus or train blocks | The week: dates, book, phonics and maths |
 | Before the first bus or train block | What today needs |
 | After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
-| Weekends and holidays | When school is back |
+| Weekends and holidays | When school is back, or trains inside a block marked for every day |
 
 Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 
@@ -169,7 +170,7 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 ```
 
 - `routes` limits the buses the X4 Pro shows. Leave it empty for every route. The R1 always shows every route.
-- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`.
+- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`, and with `every_day` they also show on weekends and holidays.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
@@ -179,6 +180,10 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 "Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. Nothing changes until you press Save.
 
 There is no national list of term dates, and academies, free schools and faith schools can set their own. For those, or for INSET days, paste a link to the school's own page. It works for schools in England, and cannot read PDFs. The chosen school is kept in `school.json`.
+
+### Your own reminders
+
+Reminders added at `/admin/reminders` show on the X4 Pro with the ones from school emails. A weekly one can keep to school days. One for a day off shows on that day and the evening before. They are kept in `reminders.json` on the private disk and are never sent to the model that reads the emails. Changing or removing a weekly one leaves the days before today as they were.
 
 ### School emails
 

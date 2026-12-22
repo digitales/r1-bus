@@ -51,12 +51,13 @@ final readonly class SchoolCalendar
      * The nearest day before and after $day that is worth looking at: a school
      * day, a day with something on it, or today.
      *
+     * @param  callable(CarbonImmutable): bool  $hasSomething
      * @return array{previous: ?CarbonImmutable, next: ?CarbonImmutable}
      */
-    public function neighbours(CarbonImmutable $day, CarbonImmutable $today): array
+    public function neighbours(CarbonImmutable $day, CarbonImmutable $today, callable $hasSomething): array
     {
         $dates = [...array_column($this->settings->terms, 'start'), ...array_column($this->settings->terms, 'end'), $today->format('Y-m-d')];
-        $worthwhile = fn (CarbonImmutable $day) => $day->isSameDay($today) || $this->isSchoolDay($day) || in_array($day->format('Y-m-d'), array_column($this->events, 'date'), true);
+        $worthwhile = fn (CarbonImmutable $day) => $day->isSameDay($today) || $this->isSchoolDay($day) || $hasSomething($day);
         $search = function (int $step) use ($day, $dates, $worthwhile) {
             for ($other = $day->addDays($step); $other->format('Y-m-d') >= min($dates) && $other->format('Y-m-d') <= max($dates); $other = $other->addDays($step)) {
                 if ($worthwhile($other)) {
@@ -71,11 +72,14 @@ final readonly class SchoolCalendar
     }
 
     /**
-     * What shows when on a school day. When school finishes early, the periods
-     * marked follows_finish move by the same amount.
+     * What shows when. When school finishes early, the periods marked
+     * follows_finish move by the same amount. A day off has only the periods
+     * marked every_day.
      */
     public function plan(CarbonImmutable $day): DayPlan
     {
+        $school = $this->isSchoolDay($day);
+        $periods = $school ? $this->settings->periods : array_filter($this->settings->periods, fn (array $period) => $period['every_day']);
         $normal = $day->setTimeFromTimeString($this->settings->normalFinish);
         $finish = $this->eventOn($day->format('Y-m-d'), 'early_finish')['time'] ?? $this->settings->normalFinish;
         $shift = (int) $normal->diffInMinutes($day->setTimeFromTimeString($finish));
@@ -88,7 +92,7 @@ final readonly class SchoolCalendar
                 'end' => $day->setTimeFromTimeString($period['end'])->addMinutes($move),
                 'moved' => $move !== 0,
             ] + $period;
-        }, $this->settings->periods));
+        }, $periods), $school);
     }
 
     private function eventOn(string $date, string $kind): ?array

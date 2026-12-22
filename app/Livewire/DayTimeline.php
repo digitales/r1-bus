@@ -68,7 +68,7 @@ class DayTimeline extends Component
         $stop = (string) array_key_first($stops->all());
         $view = $stop === '' ? ReaderView::Week : ReaderView::Buses;
 
-        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop] + ['journey' => '', 'follows_finish' => false, 'check_minutes' => ''];
+        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop] + ['journey' => '', 'follows_finish' => false, 'every_day' => false, 'check_minutes' => ''];
         $this->selected = array_key_last($this->form['periods']);
         $this->notice = null;
     }
@@ -121,6 +121,7 @@ class DayTimeline extends Component
                     ReaderView::Trains => isset($journeys[$period['journey']]) ? $journeys[$period['journey']]->heading() : 'Pick a journey',
                     default => $view->label(),
                 },
+                'every_day' => $view === ReaderView::Trains && $period['every_day'],
                 'check' => $period['check_minutes'],
                 'problem' => $this->getErrorBag()->has("form.periods.{$index}.*"),
             ];
@@ -192,6 +193,7 @@ class DayTimeline extends Component
             'stop' => $period['stop'] ?? '',
             'journey' => $period['journey'] ?? '',
             'follows_finish' => (bool) ($period['follows_finish'] ?? false),
+            'every_day' => (bool) ($period['every_day'] ?? false),
             'check_minutes' => (string) ($period['check_minutes'] ?? ''),
         ], $settings['periods'])];
     }
@@ -201,6 +203,7 @@ class DayTimeline extends Component
         return ['periods' => array_map(fn (array $period) => [
             'stop' => $period['view'] === ReaderView::Buses->value ? $period['stop'] : null,
             'journey' => $period['view'] === ReaderView::Trains->value ? $period['journey'] : null,
+            'every_day' => $period['view'] === ReaderView::Trains->value && $period['every_day'],
             'check_minutes' => $period['check_minutes'] === '' ? null : (int) $period['check_minutes'],
         ] + $period, $form['periods'])];
     }
