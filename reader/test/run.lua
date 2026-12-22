@@ -64,6 +64,23 @@ test('minutes count down from the due time while the clock moves', function()
   lacks(t, '73'); has(t, 'No buses due.')
 end)
 
+test('warnings go under the buses and stay clear of the bottom line', function()
+  local bus = { route = '73', destination = 'Oxford Circus', due_at = NOW + 250, minutes = 4 }
+  local closed = { label = 'Stop', text = 'This stop is closed', detail = 'Until Fri 9 Oct', style = 'alert' }
+  local misses = { label = 'Buses', text = '73 and SL9 may miss this stop', detail = 'Diverted at Made Up Road', style = 'alert' }
+  for _, case in ipairs({ { buses = { bus, bus, bus, bus }, rows = { misses } }, { buses = { bus, bus, bus }, rows = { closed, misses } } }) do
+    for file, foot in pairs({ [LOCK] = 748, [APP] = 668 }) do
+      local h = start(file, case)
+      has(h.draw(), 'may miss this')
+      for _, d in ipairs(h.drawn) do
+        if d[1] == 'rect' and d[6] and d[6].line_width == 4 then
+          assert(d[3] > 100 * #case.buses + 110 and d[3] + d[5] <= foot, file .. ': a warning from ' .. d[3] .. ' to ' .. d[3] + d[5])
+        end
+      end
+    end
+  end
+end)
+
 test('a failed try keeps recent buses, says so, and tries again soon', function()
   local h = start(LOCK, nil, { files = cached({ refresh_seconds = 1800 }), reply = false, now = NOW + 60 })
   same(h.interval, 300)

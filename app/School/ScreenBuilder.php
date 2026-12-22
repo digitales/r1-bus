@@ -6,6 +6,7 @@ use App\Enums\ReaderView;
 use App\Exceptions\TflUnavailable;
 use App\Exceptions\TrainsUnavailable;
 use App\Services\ArrivalsService;
+use App\Services\BusWarnings;
 use App\Trains\DeparturesService;
 use App\Trains\Train;
 use App\Trains\TrainStore;
@@ -23,7 +24,7 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
-    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private ReminderStore $reminders, private MorningWeather $weather) {}
+    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private BusWarnings $warnings, private ReminderStore $reminders, private MorningWeather $weather) {}
 
     public function at(CarbonInterface $now): array
     {
@@ -132,7 +133,11 @@ final class ScreenBuilder
             ], config('school.bus_refresh_seconds'));
         }
 
-        $buses = array_slice($result['arrivals'], 0, config('school.max_buses'));
+        // With TfL struggling, asking for more could cost the reader the times it has.
+        $warnings = $result['stale'] ? [] : array_slice(
+            $this->warnings->at($stop, $stop['routes'] ?: array_column($result['arrivals'], 'route'), $now), 0, config('school.max_bus_warnings'),
+        );
+        $buses = array_slice($result['arrivals'], 0, config('school.max_buses') - count($warnings));
 
         return $this->screen($now, 'buses', $stop['heading'], $place, [
             'buses' => array_map(fn (array $bus) => [
@@ -141,6 +146,7 @@ final class ScreenBuilder
                 'due_at' => $bus['expected_at'],
                 'minutes' => max(0, intdiv($bus['expected_at'] - now()->getTimestamp(), 60)),
             ], $buses),
+            'rows' => $warnings,
             'message' => $buses === [] ? 'No buses due.' : null,
             'updated' => $this->clock($result['fetched_at']),
             'footer' => $result['stale'] ? 'Old times, TfL is not answering' : null,

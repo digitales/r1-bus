@@ -77,13 +77,42 @@ final class TflClient
      */
     public function place(string $naptanId): array
     {
-        $body = $this->get('/StopPoint/'.rawurlencode($naptanId));
+        $body = $this->extra('/StopPoint/'.rawurlencode($naptanId));
 
         if (! is_numeric($body['lat'] ?? null) || ! is_numeric($body['lon'] ?? null)) {
             throw new TflUnavailable('TfL did not say where the stop is.');
         }
 
         return ['latitude' => (float) $body['lat'], 'longitude' => (float) $body['lon']];
+    }
+
+    /**
+     * Each line with its statuses. TfL leaves out a line it does not know, and
+     * answers 404 if it knows none of them.
+     *
+     * @param  list<string>  $lines
+     * @return list<array<string, mixed>>
+     */
+    public function lineStatuses(array $lines): array
+    {
+        return array_values(array_filter($this->extra('/Line/'.implode(',', array_map(rawurlencode(...), $lines)).'/Status'), is_array(...)));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function stopDisruptions(string $naptanId): array
+    {
+        return array_values(array_filter($this->extra('/StopPoint/'.rawurlencode($naptanId).'/Disruption'), is_array(...)));
+    }
+
+    /**
+     * For what the screen can do without: one short try, because the reader
+     * gives up on the whole answer after 20 seconds.
+     */
+    private function extra(string $path): array
+    {
+        return $this->get($path, timeout: 3, tries: 1);
     }
 
     private function collectBusStops(array $node, array &$stops): void
@@ -115,15 +144,15 @@ final class TflClient
         return null;
     }
 
-    private function get(string $path, array $query = []): array
+    private function get(string $path, array $query = [], int $timeout = 5, int $tries = 2): array
     {
         $query = array_filter($query + ['app_key' => config('services.tfl.app_key')]);
 
         try {
             $response = Http::baseUrl(config('services.tfl.base_url'))
                 ->acceptJson()
-                ->timeout(5)
-                ->retry(2, 200, throw: false)
+                ->timeout($timeout)
+                ->retry($tries, 200, throw: false)
                 ->get($path, $query);
         } catch (ConnectionException $exception) {
             throw new TflUnavailable('Could not reach TfL.', previous: $exception);
