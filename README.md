@@ -30,6 +30,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
+- `/admin/reminders` is where you add your own reminders, for one day or every week.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
@@ -177,6 +178,10 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 "Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. Nothing changes until you press Save.
 
 There is no national list of term dates, and academies, free schools and faith schools can set their own. For those, or for INSET days, paste a link to the school's own page. It works for schools in England, and cannot read PDFs. The chosen school is kept in `school.json`.
+
+### Your own reminders
+
+Reminders added at `/admin/reminders` show on the X4 Pro with the ones from school emails. A weekly one can keep to school days. One for a day off shows on that day and the evening before. They are kept in `reminders.json` on the private disk and are never sent to the model that reads the emails. Changing or removing a weekly one leaves the days before today as they were.
 
 ### School emails
 

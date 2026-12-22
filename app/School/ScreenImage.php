@@ -156,7 +156,7 @@ final class ScreenImage
     {
         $topics = array_column($screen['topics'] ?? [], null, 'key');
         $dates = $screen['rows'] ?? [];
-        $bands = $this->bands($screen['modules'] ?? ScreenLayout::from(null)->shown(), $topics, $dates !== []);
+        $bands = $this->bands(($screen['modules'] ?? []) ?: ScreenLayout::from(null)->shown(), $topics, $dates !== []);
         $words = array_filter($bands, fn (array $band) => $band !== [ScreenLayout::DATES]);
         $level = 0;
 

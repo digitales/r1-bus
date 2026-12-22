@@ -1,6 +1,6 @@
 <div class="space-y-12">
     <div>
-        <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">What you approved for each day, and the emails it came from.</p>
+        <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">What you approved for each day, the emails it came from, and your own reminders.</p>
 
         <div class="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
             <h2 class="text-lg/7 font-semibold">Week of {{ $monday->format('j F Y') }}</h2>
@@ -28,6 +28,8 @@
                                     <span @class(['font-medium', 'text-red-700' => in_array($item['kind'], ['early_finish', 'closed'], true)])>{{ $item['title'] }} {{ $item['time'] }}</span>
                                     @if ($item['kind'] === 'weekly')
                                         <span class="text-neutral-600">every week</span>
+                                    @elseif ($item['kind'] === 'own')
+                                        <span class="text-neutral-600">your reminder</span>
                                     @endif
                                 </p>
                                 @if ($item['detail'])
