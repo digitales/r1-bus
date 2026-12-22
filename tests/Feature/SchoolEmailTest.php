@@ -280,8 +280,8 @@ it('switches an item between one day and every week while checking', function ()
         ->set('form.weekly.0.weekday', 'sunday')->call('approve')->assertHasErrors('form.weekly.0.weekday')
         ->set(['form.weekly.0.last_day' => '2026-10-23', 'form.weekly.0.weekday' => 'tuesday'])->call('approve')->assertHasNoErrors();
 
-    screenAt('2026-10-13 07:00')->assertJsonPath('rows', [['label' => 'Tue 13', 'text' => 'Return reading pack 08:45', 'detail' => 'In the blue bag', 'style' => 'plain']]);
-    screenAt('2026-11-03 07:00')->assertJsonPath('rows', []);
+    screenAt('2026-10-12 19:00')->assertJsonPath('rows', [['label' => 'Tue 13', 'text' => 'Return reading pack 08:45', 'detail' => 'In the blue bag', 'style' => 'plain']]);
+    screenAt('2026-11-02 19:00')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('rows', []);
 });
 
 it('picks the next such day when the email is about no week, or the date is not set', function () {
