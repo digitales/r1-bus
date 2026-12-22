@@ -3,9 +3,8 @@
 namespace App\School;
 
 use App\Exceptions\ExtractionFailed;
+use App\Services\OpenRouter;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -13,7 +12,7 @@ use Illuminate\Support\Str;
  */
 final class EmailExtractor
 {
-    public function __construct(private SchoolStore $store) {}
+    public function __construct(private SchoolStore $store, private OpenRouter $openRouter) {}
 
     /**
      * @param  array<string, mixed>  $email  a stored email
@@ -22,47 +21,7 @@ final class EmailExtractor
      */
     public function extract(array $email): array
     {
-        $key = config('services.openrouter.key');
-
-        if (! $key) {
-            throw new ExtractionFailed('OPENROUTER_API_KEY is not set.');
-        }
-
-        try {
-            $response = Http::baseUrl(config('services.openrouter.base_url'))
-                ->withToken($key)
-                ->acceptJson()
-                ->timeout(25)
-                ->post('/chat/completions', [
-                    'model' => config('services.openrouter.model'),
-                    'max_tokens' => 4000,
-                    'messages' => [
-                        ['role' => 'system', 'content' => $this->instructions()],
-                        ['role' => 'user', 'content' => $this->message($email)],
-                    ],
-                    'response_format' => [
-                        'type' => 'json_schema',
-                        'json_schema' => ['name' => 'school_week', 'strict' => true, 'schema' => WeekExtraction::schema()],
-                    ],
-                    // Only providers that honour the schema and keep nothing afterwards.
-                    'provider' => ['require_parameters' => true, 'zdr' => true, 'data_collection' => 'deny'],
-                ]);
-        } catch (ConnectionException) {
-            throw new ExtractionFailed('Could not reach OpenRouter.');
-        }
-
-        if ($response->failed()) {
-            $reason = $response->json('error.message');
-
-            throw new ExtractionFailed("OpenRouter answered {$response->status()}".(is_string($reason) ? ': '.Str::limit($reason, 200) : '.'));
-        }
-
-        $content = $response->json('choices.0.message.content');
-        $data = is_string($content) ? json_decode($content, true) : null;
-
-        if ($response->json('choices.0.finish_reason') === 'length' || ! is_array($data)) {
-            throw new ExtractionFailed('The model did not send back a complete answer.');
-        }
+        $data = $this->openRouter->ask($this->instructions(), $this->message($email), 'school_week', WeekExtraction::schema());
 
         return WeekExtraction::clean($data);
     }
