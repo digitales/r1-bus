@@ -17,7 +17,7 @@
 
             <div class="mt-6 grid items-start gap-12 lg:grid-cols-[3fr_2fr]">
                 <form wire:submit="approve" class="min-w-0 space-y-8">
-                    <x-field class="max-w-xs" label="Week starting" model="form.week_commencing" type="date" />
+                    <x-field class="max-w-xs" label="Week starting" model="form.week_commencing" type="date" hint="The week the email is about, not when it came. Leave it empty if it only gives dates." />
 
                     @foreach ($topics as $topic)
                         @php($label = $topic === 'book' ? 'Focus book' : ucfirst($topic))
@@ -116,6 +116,13 @@
                                     ][$item['status']])
                                     <span class="rounded-full px-2 {{ $colour }}">{{ $status }}</span>
                                     <span>{{ \Carbon\CarbonImmutable::createFromTimestamp($item['sent_at'], config('bus.timezone'))->format('D j M') }}</span>
+                                    @if ($about = $sources[$item['id']]['weeks'] ?? [])
+                                        <span>About the week of
+                                            @foreach ($about as $monday)
+                                                <a href="{{ route('weeks', ['date' => $monday]) }}" class="font-medium text-neutral-950 underline">{{ \Carbon\CarbonImmutable::parse($monday)->format('j M') }}</a>@unless ($loop->last), @endunless
+                                            @endforeach
+                                        </span>
+                                    @endif
                                 </p>
                             </div>
                             <div class="flex items-center gap-2">

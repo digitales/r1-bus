@@ -6,7 +6,7 @@
         </div>
     </x-section>
 
-    <x-section title="Term dates" hint="Out of term the X4 Pro only says when school is back. Give a half term by adding the two halves separately.">
+    <x-section title="Term dates" hint="Out of term the X4 Pro only says when school is back. Give a half term by adding the two halves separately. Leave past terms in, so School weeks knows which days had school.">
         <x-slot:actions><x-button icon="plus" wire:click="addRow('terms')">Add term</x-button></x-slot:actions>
         <livewire:term-lookup key="term-lookup" />
         <div class="max-w-xl space-y-4">

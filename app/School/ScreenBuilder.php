@@ -237,10 +237,8 @@ final class ScreenBuilder
         }
 
         if ($calendar->isSchoolDay($day)) {
-            foreach ($this->store->weekly() as $rule) {
-                if ($rule['weekday'] === strtolower($day->format('l'))) {
-                    $rows[] = ['label' => $label, 'text' => $rule['title'], 'detail' => null, 'style' => $today ? 'bold' : 'plain'];
-                }
+            foreach ($this->store->remindersOn($day) as $rule) {
+                $rows[] = ['label' => $label, 'text' => $rule['title'], 'detail' => null, 'style' => $today ? 'bold' : 'plain'];
             }
         }
 

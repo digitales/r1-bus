@@ -6,6 +6,7 @@
         ],
         'School' => [
             ['emails', 'School emails', 'inbox', $waiting ?: null],
+            ['weeks', 'School weeks', 'clipboard-document', null],
             ['school', 'School and term dates', 'calendar', null],
         ],
         'Times' => [

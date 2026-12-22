@@ -31,6 +31,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/admin` shows what needs doing, both screens as they are now, and the next school day.
 - `/admin/emails` is where school emails are checked and approved.
+- `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
 - `/admin/buses` holds the bus stops that both devices choose from.
 - `/admin/trains` keeps the train journeys and shows their next departures.
@@ -180,6 +181,8 @@ There is no national list of term dates, and academies, free schools and faith s
 ### School emails
 
 A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
+
+Each approved email belongs to the week it describes and the weeks of its dates, not the week it arrived. An email with neither belongs to the week it was sent. What was approved, with the email's subject and sent date, is kept after the text is deleted and can be looked up at `/admin/weeks`. Removing a weekly reminder stops it from that day and leaves the days before as they were. Approving the same email again replaces what it added before.
 
 Set these on the host:
 
