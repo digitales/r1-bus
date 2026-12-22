@@ -2,11 +2,11 @@
 
 namespace App\School;
 
+use App\Enums\ReaderView;
 use App\Exceptions\TflUnavailable;
 use App\Services\ArrivalsService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Arr;
 
 /**
  * Decides what the reader shows now. The reader only draws it.
@@ -38,27 +38,39 @@ final class ScreenBuilder
             return $this->outOfHours($now, $calendar, $today->addDay());
         }
 
-        $periods = $calendar->periods($today);
+        $plan = $calendar->plan($today);
+        $block = $plan->blockAt($now);
+        $change = $plan->nextChange($now);
+        $longest = isset($block['check_minutes']) ? $block['check_minutes'] * 60 : null;
+        $view = $plan->viewAt($now);
 
-        foreach ($periods as $period) {
-            if ($now->gte($period['start']) && $now->lt($period['end'])) {
-                return $this->buses($now, $settings->stops[$period['stop']]);
-            }
+        if ($view === ReaderView::Tomorrow) {
+            return $this->outOfHours($now, $calendar, $today->addDay(), $change, $longest);
         }
 
-        $next = Arr::first($periods, fn (array $period) => $period['start']->gt($now));
+        $refresh = $view === ReaderView::Buses && $longest === null
+            ? config('school.bus_refresh_seconds')
+            : $this->sleepUntil($now, $change, $longest);
 
-        if ($next === null) {
-            return $this->outOfHours($now, $calendar, $today->addDay());
-        }
-
-        // Before the first buses the day ahead matters most, after them the week does.
-        return $next === $periods[0]
-            ? $this->day($now, $today, 'Today', $next['start'])
-            : $this->week($now, $settings, $next['start']);
+        return match ($view) {
+            ReaderView::Buses => $this->buses($now, $settings->stops[$block['stop']], $refresh),
+            ReaderView::Today => $this->day($now, $today, 'Today', $this->busesFooter($plan, $now), $refresh),
+            ReaderView::Week => $this->week($now, $settings, $this->busesFooter($plan, $now), $refresh),
+        };
     }
 
-    private function buses(CarbonImmutable $now, array $stop): array
+    private function busesFooter(DayPlan $plan, CarbonImmutable $now): ?string
+    {
+        $next = $plan->nextBuses($now);
+
+        return match (true) {
+            $next === null => null,
+            $next->eq($plan->firstBuses()) && $plan->viewAt($now) === ReaderView::Today => 'First buses '.$next->format('H:i'),
+            default => 'Next buses '.$next->format('H:i'),
+        };
+    }
+
+    private function buses(CarbonImmutable $now, array $stop, int $refresh): array
     {
         $place = $stop['name'].($stop['letter'] ? ', Stop '.$stop['letter'] : '');
 
@@ -82,10 +94,10 @@ final class ScreenBuilder
             'message' => $buses === [] ? 'No buses due.' : null,
             'updated' => $this->clock($result['fetched_at']),
             'footer' => $result['stale'] ? 'Old times, TfL is not answering' : null,
-        ], config('school.bus_refresh_seconds'));
+        ], $refresh);
     }
 
-    private function week(CarbonImmutable $now, SchoolSettings $settings, CarbonImmutable $nextBuses): array
+    private function week(CarbonImmutable $now, SchoolSettings $settings, ?string $footer, int $refresh): array
     {
         $monday = $now->startOfWeek();
         $week = $this->store->weeks()[$monday->format('Y-m-d')] ?? null;
@@ -112,42 +124,43 @@ final class ScreenBuilder
             'topics' => $topics,
             'modules' => $modules,
             'message' => $week === null && count($modules) > 1 ? 'No school email for this week yet.' : null,
-            'footer' => 'Next buses '.$nextBuses->format('H:i'),
+            'footer' => $footer,
             'source' => $topics === [] || empty($week['email_date']) ? null : 'Email of '.CarbonImmutable::createFromTimestamp($week['email_date'], config('bus.timezone'))->format('D j M'),
-        ], $this->sleepUntil($now, $nextBuses));
+        ], $refresh);
     }
 
     /**
      * Evenings, weekends and holidays: what the next school day needs if that
      * is tomorrow, otherwise when school is back.
      */
-    private function outOfHours(CarbonImmutable $now, SchoolCalendar $calendar, CarbonImmutable $from): array
+    private function outOfHours(CarbonImmutable $now, SchoolCalendar $calendar, CarbonImmutable $from, ?CarbonImmutable $change = null, ?int $longest = null): array
     {
         $next = $calendar->nextSchoolDay($from);
+        $midnight = $now->startOfDay()->addDay();
+        $refresh = $this->sleepUntil($now, $change ?? $midnight, $longest ?? 3600);
 
         if ($next === null) {
-            return $this->screen($now, 'idle', 'No school', 'Add the next term dates on the website.', refresh: 3600);
+            return $this->screen($now, 'idle', 'No school', 'Add the next term dates on the website.', refresh: $refresh);
         }
-
-        $midnight = $now->startOfDay()->addDay();
-        $firstBuses = $calendar->periods($next)[0]['start'] ?? null;
 
         if ($next->isSameDay($midnight)) {
-            return $this->day($now, $next, 'Tomorrow', $firstBuses, $midnight);
+            $buses = $calendar->plan($next)->firstBuses();
+
+            return $this->day($now, $next, 'Tomorrow', $buses === null ? null : 'First buses '.$buses->format('H:i'), $refresh);
         }
 
-        return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), refresh: $this->sleepUntil($now, $midnight, 3600));
+        return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), refresh: $refresh);
     }
 
-    private function day(CarbonImmutable $now, CarbonImmutable $day, string $heading, ?CarbonImmutable $buses, ?CarbonImmutable $wake = null): array
+    private function day(CarbonImmutable $now, CarbonImmutable $day, string $heading, ?string $footer, int $refresh): array
     {
         $rows = $this->needs($day, new SchoolCalendar($this->store->settings(), $this->store->events()), false);
 
         return $this->screen($now, 'day', $heading, $day->format('l j F'), [
             'rows' => $rows,
             'message' => $rows === [] ? 'Nothing extra to bring or remember.' : null,
-            'footer' => $buses === null ? null : 'First buses '.$buses->format('H:i'),
-        ], $this->sleepUntil($now, $wake ?? $buses, $wake ? 3600 : null));
+            'footer' => $footer,
+        ], $refresh);
     }
 
     /**

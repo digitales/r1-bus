@@ -5,7 +5,7 @@ namespace App\School;
 use Carbon\CarbonImmutable;
 
 /**
- * Which days are school days, and when the buses should show on them.
+ * Which days are school days, and what shows when on them.
  */
 final readonly class SchoolCalendar
 {
@@ -48,29 +48,24 @@ final readonly class SchoolCalendar
     }
 
     /**
-     * The day's bus periods in order. When school finishes early, the periods
+     * What shows when on a school day. When school finishes early, the periods
      * marked follows_finish move by the same amount.
-     *
-     * @return list<array{start: CarbonImmutable, end: CarbonImmutable, stop: string, follows_finish: bool}>
      */
-    public function periods(CarbonImmutable $day): array
+    public function plan(CarbonImmutable $day): DayPlan
     {
         $normal = $day->setTimeFromTimeString($this->settings->normalFinish);
         $finish = $this->eventOn($day->format('Y-m-d'), 'early_finish')['time'] ?? $this->settings->normalFinish;
         $shift = (int) $normal->diffInMinutes($day->setTimeFromTimeString($finish));
 
-        $periods = array_map(function (array $period) use ($day, $shift) {
+        return new DayPlan(array_map(function (array $period) use ($day, $shift) {
             $move = $period['follows_finish'] ? $shift : 0;
 
             return [
                 'start' => $day->setTimeFromTimeString($period['start'])->addMinutes($move),
                 'end' => $day->setTimeFromTimeString($period['end'])->addMinutes($move),
+                'moved' => $move !== 0,
             ] + $period;
-        }, $this->settings->periods);
-
-        usort($periods, fn (array $a, array $b) => $a['start'] <=> $b['start']);
-
-        return $periods;
+        }, $this->settings->periods));
     }
 
     private function eventOn(string $date, string $kind): ?array

@@ -131,6 +131,119 @@
         font-size: calc(15 * var(--u));
     }
 
+    /* The reader's day in the admin. --minute is the height of one minute. */
+    .timeline {
+        --minute: 1.1px;
+    }
+
+    .timeline-gap,
+    .timeline-block {
+        position: absolute;
+        inset-inline: 0;
+        display: flex;
+        align-items: center;
+        gap: --spacing(3);
+        padding-inline: --spacing(3);
+        border-radius: var(--radius-md);
+        font-size: var(--text-xs);
+        line-height: 1;
+        text-align: left;
+        cursor: pointer;
+        user-select: none;
+
+        &:focus-visible {
+            z-index: 2;
+            outline: 2px solid var(--color-blue-600);
+        }
+    }
+
+    .timeline-gap {
+        justify-content: space-between;
+        overflow: hidden;
+        color: var(--color-neutral-600);
+
+        &:hover {
+            background: --alpha(var(--color-neutral-950) / 4%);
+        }
+    }
+
+    .timeline-block {
+        z-index: 1;
+        border: 1px solid white;
+        background: var(--color-sky-100);
+        color: var(--color-sky-950);
+        cursor: grab;
+
+        &:active {
+            cursor: grabbing;
+        }
+
+        &[data-view='buses'] {
+            background: var(--color-bus);
+            color: white;
+        }
+
+        &[aria-pressed='true'] {
+            z-index: 3;
+            touch-action: none;
+            box-shadow: 0 0 0 2px var(--color-neutral-950);
+        }
+
+        &[data-problem] {
+            box-shadow: 0 0 0 2px var(--color-red-600);
+        }
+    }
+
+    .timeline-block [data-edge] {
+        position: absolute;
+        inset-inline: 0;
+        height: 7px;
+        cursor: ns-resize;
+
+        &[data-edge='start'] {
+            top: -2px;
+        }
+
+        &[data-edge='end'] {
+            bottom: -2px;
+        }
+    }
+
+    /* A finger needs more to hold, so the edges reach outside the open block. */
+    @media (pointer: coarse) {
+        .timeline-block[aria-pressed='true'] [data-edge] {
+            height: 28px;
+
+            &[data-edge='start'] {
+                top: -22px;
+            }
+
+            &[data-edge='end'] {
+                bottom: -22px;
+            }
+
+            &::after {
+                content: '';
+                position: absolute;
+                left: 50%;
+                width: 32px;
+                height: 6px;
+                border: 1px solid white;
+                border-radius: 3px;
+                background: var(--color-neutral-950);
+                translate: -50%;
+            }
+
+            &[data-edge='start']::after {
+                bottom: 3px;
+            }
+
+            &[data-edge='end']::after {
+                top: 3px;
+            }
+        }
+    }
+
     /* The times of day on the home page: each one shows its own screen. */
     .day-panel {
         display: none;

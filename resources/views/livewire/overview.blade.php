@@ -33,10 +33,10 @@
             @forelse ($periods as $period)
                 <div class="grid grid-cols-[--spacing(32)_1fr] gap-4 py-2.5 first:pt-0">
                     <dt class="font-medium tabular-nums">{{ $period['start']->format('H:i') }} to {{ $period['end']->format('H:i') }}</dt>
-                    <dd class="text-neutral-600">{{ $schoolStops[$period['stop']]['heading'] }}, from {{ $schoolStops[$period['stop']]['name'] }}</dd>
+                    <dd class="text-neutral-600">{{ $period['stop'] === null ? $period['view']->label() : $schoolStops[$period['stop']]['heading'].', from '.$schoolStops[$period['stop']]['name'] }}</dd>
                 </div>
             @empty
-                <div class="text-neutral-600">{{ $schoolDay === null ? 'None in the term dates you have added.' : 'No bus times set.' }}</div>
+                <div class="text-neutral-600">{{ $schoolDay === null ? 'None in the term dates you have added.' : 'Nothing set for the day.' }}</div>
             @endforelse
         </dl>
     </x-section>

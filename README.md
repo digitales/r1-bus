@@ -123,13 +123,15 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 
 | When | Shows |
 | --- | --- |
-| Inside a bus period on a school day | The next buses, refreshed every minute |
-| Between the morning and afternoon periods | The week: dates, book, phonics and maths |
-| Before the first period | What today needs |
-| After the last period, if tomorrow is a school day | What tomorrow needs |
+| Inside a block you set on a school day | What the block says: buses, the week, today or what is next |
+| Between two bus blocks | The week: dates, book, phonics and maths |
+| Before the first bus block | What today needs |
+| After the last bus block, if tomorrow is a school day | What tomorrow needs |
 | Weekends and holidays | When school is back |
 
-An approved early finish moves the afternoon periods by the same amount.
+Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
+
+An approved early finish moves the blocks marked for it by the same amount.
 
 ### Settings
 
@@ -152,6 +154,7 @@ Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the 
     },
     "periods": [
         { "start": "08:20", "end": "09:00", "stop": "out" },
+        { "start": "12:00", "end": "13:00", "view": "today", "check_minutes": 60 },
         { "start": "14:30", "end": "15:15", "stop": "out", "follows_finish": true }
     ],
     "allowed_senders": ["school.example", "you@example.com"]
@@ -159,6 +162,8 @@ Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the 
 ```
 
 - `routes` limits the buses shown. Leave it empty for every route.
+- `periods` are the blocks of the timeline. `view` is `buses`, `week`, `today` or `tomorrow`, and buses when left out. Only buses need a `stop`.
+- `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
 

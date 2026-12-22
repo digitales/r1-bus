@@ -1,3 +1,7 @@
+import dayTimeline from './timeline.js';
+
+document.addEventListener('alpine:init', () => window.Alpine.data('dayTimeline', dayTimeline));
+
 // Copies the text of the element a [data-copy] button points at.
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-copy]');
