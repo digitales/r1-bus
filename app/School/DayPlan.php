@@ -62,6 +62,26 @@ final readonly class DayPlan
     }
 
     /**
+     * The start of the first trip and the end of the last.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
+     */
+    public function travelHours(): ?array
+    {
+        $trips = array_filter($this->blocks, fn (array $block) => $block['view']->isTravel());
+
+        return $trips === [] ? null : [min(array_column($trips, 'start')), max(array_column($trips, 'end'))];
+    }
+
+    /**
+     * The key of the day's first bus stop.
+     */
+    public function firstStop(): ?string
+    {
+        return array_find($this->blocks, fn (array $block) => $block['stop'] !== null)['stop'] ?? null;
+    }
+
+    /**
      * The time between $from and $to cut up by what shows. The key is the
      * block's, or null where no block is set.
      *

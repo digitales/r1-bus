@@ -437,11 +437,12 @@ final class ScreenImage
     }
 
     /**
-     * The font has no emoji, and would draw each one as an empty box.
+     * The font has no emoji, and would draw each one as an empty box. A degree
+     * sign counts as the same kind of symbol, but the font has that.
      */
     private function printable(string $text): string
     {
-        return preg_replace('/[\p{So}\x{FE0F}\x{200D}\x{1F3FB}-\x{1F3FF}]/u', '', $text) ?? $text;
+        return preg_replace('/(?!°)[\p{So}\x{FE0F}\x{200D}\x{1F3FB}-\x{1F3FF}]/u', '', $text) ?? $text;
     }
 
     private function font(bool $bold): string

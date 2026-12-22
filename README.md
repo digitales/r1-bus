@@ -232,6 +232,12 @@ Add journeys at `/admin/trains`. Each one asks National Rail at most once every 
 
 The station names in `resources/data/` are under the Open Database License, see the README there.
 
+## Morning weather
+
+The X4 Pro's morning screen has one line on the weather between the first trip out and the last one home, such as "Rain: likely from 14:00, take coats". It is for the first bus stop on the timeline that day, so there is nothing to set up. TfL says where the stop is, and [MET Norway](https://api.met.no/) gets that place to about a kilometre. A day with no bus block has no weather.
+
+MET Norway needs no key. It asks each site to name itself, so requests carry `APP_URL`, and its data is under CC BY 4.0, hence the credit on the screen. The forecast is fetched at most every 3 hours, which is what MET Norway asks for in the UK. If it stops answering, the last forecast is used for up to 12 hours, and after that the line is left out. What counts as wet, cold or hot is in `config/weather.php`.
+
 ## Change the R1 times
 
 Periods, weekdays and limits live in `config/bus.php`.

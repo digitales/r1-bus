@@ -72,6 +72,20 @@ final class TflClient
         return $predictions;
     }
 
+    /**
+     * @return array{latitude: float, longitude: float}
+     */
+    public function place(string $naptanId): array
+    {
+        $body = $this->get('/StopPoint/'.rawurlencode($naptanId));
+
+        if (! is_numeric($body['lat'] ?? null) || ! is_numeric($body['lon'] ?? null)) {
+            throw new TflUnavailable('TfL did not say where the stop is.');
+        }
+
+        return ['latitude' => (float) $body['lat'], 'longitude' => (float) $body['lon']];
+    }
+
     private function collectBusStops(array $node, array &$stops): void
     {
         if (($node['stopType'] ?? null) === self::BUS_STOP_TYPE && isset($node['naptanId'], $node['commonName'])) {
