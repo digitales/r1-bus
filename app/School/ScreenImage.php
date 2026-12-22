@@ -178,7 +178,7 @@ final class ScreenImage
             }
 
             $y = $band === [ScreenLayout::DATES]
-                ? $this->dates($topics === [] && ($screen['message'] ?? null) === null ? 'To remember' : 'Dates', $dates, $y, $bottom - $height(array_slice($bands, $index + 1)))
+                ? $this->dates(($screen['mode'] ?? null) === 'day' || ($topics === [] && ($screen['message'] ?? null) === null) ? 'To remember' : 'Dates', $dates, $y, $bottom - $height(array_slice($bands, $index + 1)))
                 : $this->topics($band, $topics, $y, $level);
         }
     }

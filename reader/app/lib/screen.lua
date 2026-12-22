@@ -47,11 +47,12 @@ function M.cached(ctx)
 end
 
 -- asks the site; done(err) runs once, with nil when a new answer was saved.
--- Returns true when the request was sent.
-function M.fetch(ctx, config, done)
+-- With a day (YYYY-MM-DD) it asks for that one, and hands it to done(nil, screen) instead of
+-- saving it, so the lock screen never shows it. Returns true when the request was sent.
+function M.fetch(ctx, config, done, day)
   local ok, job = pcall(function()
     return ctx.net:request({
-      url = config.url,
+      url = config.url .. (day and (config.url:find('?', 1, true) and '&' or '?') .. 'day=' .. day or ''),
       method = 'GET',
       headers = { ['Authorization'] = 'Bearer ' .. config.token, ['Accept'] = 'application/json' },
       timeout_ms = 20000,
@@ -63,6 +64,7 @@ function M.fetch(ctx, config, done)
       end
       local screen = decode(ctx, resp.body)
       if not screen or not str(screen.mode) then return done('The site sent something unexpected.') end
+      if day then return done(nil, screen) end
       local _, here = clock(ctx)
       local saved = pcall(function()
         ctx.storage:write(CACHE, ctx.json:encode({ screen = screen, day = here and here // 86400 or -1 }))
@@ -72,6 +74,21 @@ function M.fetch(ctx, config, done)
   end)
   return ok and job ~= nil and job ~= false
 end
+
+-- a screen held in memory, in the shape of M.cached
+function M.page(ctx, screen)
+  local _, here = clock(ctx)
+  return { screen = screen, day = here and here // 86400 or -1 }
+end
+
+-- seconds since the site made this screen
+function M.age(ctx, screen)
+  local now = clock(ctx)
+  return now and now - (tonumber(screen.generated_at) or 0) or 0
+end
+
+-- the day before or after ('previous' or 'next') the one on screen, if the site gave one
+function M.neighbour(screen, way) return screen and str(screen[way]) end
 
 -- seconds until the next wake
 function M.interval(cache, failed)

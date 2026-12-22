@@ -170,19 +170,110 @@ end)
 
 test('the app refreshes and turns the lock screen on and off', function()
   local h = start(APP)
-  has(h.draw(), 'Use as lock screen')
-  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 300, y = 750 })
-  same(h.default, true); has(h.draw(), 'Lock screen: on')
-  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 60, y = 750 })
+  has(h.draw(), 'Use as')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 400, y = 750 })
+  same(h.default, true); has(h.draw(), 'screen: on')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 150, y = 750 })
   same(#h.requests, 2)
 end)
 
 test('a second refresh waits for the first', function()
   local h = start(APP, nil, { wait = true })
-  has(h.draw(), 'Updating')
-  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 60, y = 750 })
+  has(h.draw(), 'Loading')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 150, y = 750 })
   same(#h.requests, 1)
   h.answer(); has(h.draw(), 'Refresh')
+end)
+
+-- A site with a school day either side of today, Monday the 5th.
+local function days(opts)
+  opts = opts or {}
+  local around = { ['2026-10-02'] = { nil, '2026-10-05' }, ['2026-10-05'] = { '2026-10-02', '2026-10-06' }, ['2026-10-06'] = { '2026-10-05', nil } }
+  opts.reply = function(spec)
+    if opts.down then return nil end
+    local day = spec.url:match('day=([%d-]+)')
+    local s = screen(day and { mode = 'day', heading = 'Page ' .. day, buses = {} })
+    s.day = day or '2026-10-05'
+    s.previous, s.next = around[s.day][1], around[s.day][2]
+    return { 200, host.encode(s) }
+  end
+  return start(APP, nil, opts), opts
+end
+local ms = 0
+local function key(h, k, phase)
+  ms = ms + 1000
+  return on_input(h.ctx, { type = 'key', key = k, phase = phase or 'down', time_ms = ms })
+end
+
+test('the side buttons turn to the next and previous day, and stop at the ends', function()
+  local h = days()
+  key(h, 'down'); has(h.draw(), 'Page 2026-10-06'); has(h.text, 'Today')
+  same(h.requests[2].url, 'https://example.test/api/reader/screen?day=2026-10-06')
+  key(h, 'down'); same(#h.requests, 2)
+  key(h, 'up'); has(h.draw(), 'Oxford Circus'); same(#h.requests, 2)
+  key(h, 'left'); has(h.draw(), 'Page 2026-10-02')
+  key(h, 'right'); key(h, 'right'); has(h.draw(), 'Page 2026-10-06')
+  same(#h.requests, 3)
+end)
+
+test('coming back to today after a while asks for it again', function()
+  local h = days()
+  key(h, 'down'); h.now = NOW + 90
+  key(h, 'up'); same(#h.requests, 3); same(h.requests[3].url, 'https://example.test/api/reader/screen')
+end)
+
+test('one press of a side button counts once, with its release and repeats', function()
+  local h = days()
+  ms = ms + 1000
+  for _, e in ipairs({ { 'down', 0 }, { 'down', 100 }, { 'up', 150 } }) do
+    on_input(h.ctx, { type = 'key', key = 'up', phase = e[1], time_ms = ms + e[2] })
+  end
+  has(h.draw(), 'Page 2026-10-02'); same(#h.requests, 2)
+end)
+
+test('a swipe and the buttons on the screen turn the day too', function()
+  local h = days()
+  on_input(h.ctx, { type = 'pointer', phase = 'up', gesture = 'swipe_left', x = 100, y = 300 })
+  has(h.draw(), 'Page 2026-10-06')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 50, y = 750 }); has(h.draw(), 'Oxford Circus')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 260, y = 750 }); has(h.draw(), 'Page 2026-10-06')
+end)
+
+test('another day is never kept for the lock screen', function()
+  local h = days()
+  key(h, 'down'); h.draw()
+  lacks(h.files['screen.json'], 'Page')
+end)
+
+test('Today, Back and two quiet minutes return to the live screen', function()
+  local h = days()
+  key(h, 'down')
+  on_input(h.ctx, { type = 'pointer', phase = 'up', x = 150, y = 750 }); has(h.draw(), 'Oxford Circus')
+  key(h, 'down'); same(key(h, 'back', 'up'), true); has(h.draw(), 'Oxford Circus')
+  same(key(h, 'back', 'up'), false)
+  key(h, 'down'); key(h, 'up'); key(h, 'down')
+  local timers = h.timers
+  timers[#timers - 1].fn(); has(h.draw(), 'Page 2026-10-06')
+  timers[#timers].fn(); has(h.draw(), 'Oxford Circus')
+end)
+
+test('a day that cannot be fetched says so and can be tried again', function()
+  local h, site = days()
+  site.down = true
+  key(h, 'down'); has(h.draw(), 'No connection')
+  site.down = false
+  key(h, 'down'); has(h.draw(), 'Page 2026-10-06')
+end)
+
+test('Today while a day is loading is not undone when the day arrives', function()
+  local h, site = days()
+  local ask = h.ctx.net.request
+  local late
+  h.ctx.net.request = function(self, spec, fn) late = function() ask(self, spec, fn) end; return {} end
+  key(h, 'down'); has(h.draw(), 'Loading')
+  local day = late
+  key(h, 'back', 'up'); day()
+  has(h.draw(), 'Oxford Circus')
 end)
 
 print(string.format('%d tests, %d failed', count, failed))
