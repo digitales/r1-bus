@@ -40,4 +40,10 @@ return [
         'app_key' => env('TFL_APP_KEY'),
     ],
 
+    'openrouter' => [
+        'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+        'key' => env('OPENROUTER_API_KEY'),
+        'model' => env('OPENROUTER_MODEL', 'anthropic/claude-haiku-5.5'),
+    ],
+
 ];

@@ -71,3 +71,30 @@ function makeAdmin(string $email = 'ross@example.com', string $password = 'corre
 
     return Auth::getProvider()->retrieveById($email);
 }
+
+/**
+ * Reader settings with invented dates and stops.
+ */
+function schoolSettings(array $overrides = []): array
+{
+    return $overrides + [
+        'class' => 'Reception',
+        'terms' => [
+            ['start' => '2026-09-02', 'end' => '2026-10-23'],
+            ['start' => '2026-11-02', 'end' => '2026-12-18'],
+        ],
+        'closed' => ['2026-10-12'],
+        'normal_finish' => '15:15',
+        'stops' => [
+            'out' => ['naptan_id' => '490000007F', 'name' => 'Angel Station', 'letter' => 'F', 'heading' => 'To Holborn', 'routes' => ['73', 'sl9']],
+            'back' => ['naptan_id' => '490000129E', 'name' => 'Holborn Station', 'letter' => null, 'heading' => 'To Angel', 'routes' => []],
+        ],
+        'periods' => [
+            ['start' => '08:20', 'end' => '09:00', 'stop' => 'out'],
+            ['start' => '09:00', 'end' => '09:30', 'stop' => 'back'],
+            ['start' => '14:30', 'end' => '15:15', 'stop' => 'out', 'follows_finish' => true],
+            ['start' => '15:15', 'end' => '16:00', 'stop' => 'back', 'follows_finish' => true],
+        ],
+        'allowed_senders' => ['school.test', 'me@home.test'],
+    ];
+}

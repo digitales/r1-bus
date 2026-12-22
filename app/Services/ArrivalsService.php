@@ -22,17 +22,49 @@ final class ArrivalsService
             return null;
         }
 
-        $freshKey = "arrivals:fresh:{$stop->naptanId}";
-        $lastGoodKey = "arrivals:last-good:{$stop->naptanId}";
+        [$snapshot, $stale] = $this->fetch($stop->naptanId);
+
+        return $this->result($stop, $snapshot, $stale);
+    }
+
+    /**
+     * The next buses at a stop, on the given routes only. An empty list of
+     * routes means every route.
+     *
+     * @param  list<string>  $routes
+     * @return array{arrivals: list<array{route: string, destination: string, expected_at: int}>, fetched_at: int, stale: bool}
+     *
+     * @throws TflUnavailable
+     */
+    public function upcoming(string $naptanId, array $routes = []): array
+    {
+        [$snapshot, $stale] = $this->fetch($naptanId);
+        $routes = array_map(strtoupper(...), $routes);
+
+        $arrivals = array_filter(
+            $this->notGone($snapshot['arrivals']),
+            fn (array $arrival) => $routes === [] || in_array(strtoupper($arrival['route']), $routes, true),
+        );
+
+        return ['arrivals' => array_values($arrivals), 'fetched_at' => $snapshot['fetched_at'], 'stale' => $stale];
+    }
+
+    /**
+     * @return array{0: array{fetched_at: int, arrivals: list<array{route: string, destination: string, expected_at: int}>}, 1: bool}
+     */
+    private function fetch(string $naptanId): array
+    {
+        $freshKey = "arrivals:fresh:{$naptanId}";
+        $lastGoodKey = "arrivals:last-good:{$naptanId}";
 
         if ($snapshot = Cache::get($freshKey)) {
-            return $this->result($stop, $snapshot, stale: false);
+            return [$snapshot, false];
         }
 
         try {
             $snapshot = [
                 'fetched_at' => now()->getTimestamp(),
-                'arrivals' => $this->snapshot($this->tfl->arrivals($stop->naptanId)),
+                'arrivals' => $this->snapshot($this->tfl->arrivals($naptanId)),
             ];
         } catch (TflUnavailable $exception) {
             $lastGood = Cache::get($lastGoodKey);
@@ -41,13 +73,21 @@ final class ArrivalsService
                 throw $exception;
             }
 
-            return $this->result($stop, $lastGood, stale: true);
+            return [$lastGood, true];
         }
 
         Cache::put($freshKey, $snapshot, config('bus.cache_seconds'));
         Cache::put($lastGoodKey, $snapshot, now()->addMinutes(config('bus.stale_minutes')));
 
-        return $this->result($stop, $snapshot, stale: false);
+        return [$snapshot, false];
+    }
+
+    /**
+     * A bus more than 30 seconds past its expected time has gone.
+     */
+    private function notGone(array $arrivals): array
+    {
+        return array_filter($arrivals, fn (array $arrival) => $arrival['expected_at'] - now()->getTimestamp() >= -30);
     }
 
     /**
@@ -85,13 +125,8 @@ final class ArrivalsService
         $now = now()->getTimestamp();
         $arrivals = [];
 
-        foreach ($snapshot['arrivals'] as $arrival) {
+        foreach ($this->notGone($snapshot['arrivals']) as $arrival) {
             $seconds = $arrival['expected_at'] - $now;
-
-            // A bus more than 30 seconds past its expected time has gone.
-            if ($seconds < -30) {
-                continue;
-            }
 
             $arrivals[] = [
                 'route' => $arrival['route'],

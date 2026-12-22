@@ -1,0 +1,17 @@
+{
+  "app_id": "howsmycommute",
+  "display_name": "Commute",
+  "version": "1.0.0",
+  "author": "digitales",
+  "description": "School-run buses and the school week on the lock screen, from your own How's My Commute site.",
+  "entry": "index.lua",
+  "api": "2.26",
+  "permissions": ["net"],
+  "lockscreen": {
+    "enabled": true,
+    "entry": "lockscreen.lua",
+    "interval_sec": 60,
+    "net": true,
+    "net_interval_sec": 30
+  }
+}

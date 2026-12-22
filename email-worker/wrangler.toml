@@ -1,0 +1,9 @@
+name = "school-email"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Your site's address, without a trailing slash.
+SITE_URL = "https://example.com"
+
+# Set the shared secret with: npx wrangler secret put INBOUND_SECRET
