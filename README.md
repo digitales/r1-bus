@@ -167,6 +167,12 @@ Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the 
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
 
+### Term dates
+
+"Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. Nothing changes until you press Save.
+
+There is no national list of term dates, and academies, free schools and faith schools can set their own. For those, or for INSET days, paste a link to the school's own page. It works for schools in England, and cannot read PDFs. The chosen school is kept in `school.json`.
+
 ### School emails
 
 A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.

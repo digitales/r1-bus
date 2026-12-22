@@ -9,6 +9,7 @@
 
         <x-section title="Term dates" hint="Out of term the reader only says when school is back. Give a half term by adding the two halves separately.">
             <x-slot:actions><x-button icon="plus" wire:click="addRow('terms')">Add term</x-button></x-slot:actions>
+            <livewire:term-lookup key="term-lookup" />
             <div class="max-w-xl space-y-4">
                 @forelse ($form['terms'] as $index => $term)
                     <div wire:key="term-{{ $index }}" class="flex items-start gap-3">
