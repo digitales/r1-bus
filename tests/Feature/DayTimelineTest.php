@@ -85,10 +85,10 @@ it('fills the gaps in the timeline with what the reader would show', function ()
     $page = Livewire::test(DayTimeline::class);
     $gaps = fn () => array_map(fn (array $gap) => [$gap['start'], $gap['end'], $gap['label']], $page->viewData('timeline')['gaps']);
 
-    expect($gaps())->toBe([[420, 500, 'What today needs'], [570, 870, 'School week'], [960, 1080, 'What is next']]);
+    expect($gaps())->toBe([[420, 500, 'What today needs'], [570, 870, 'School week'], [960, 1200, 'What is next']]);
 
-    $page->set('form.periods.3.end', '19:30');
-    expect($gaps())->toBe([[420, 500, 'What today needs'], [570, 870, 'School week'], [1170, 1200, 'What is next']]);
+    $page->set('form.periods.3.end', '20:30');
+    expect($gaps())->toBe([[420, 500, 'What today needs'], [570, 870, 'School week'], [1230, 1260, 'What is next']]);
 });
 
 it('opens a block that cannot be saved', function (array $change, string $field) {
