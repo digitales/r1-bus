@@ -16,9 +16,17 @@
 
     <section class="card">
         <h2>Connect the reader</h2>
-        <p class="muted">Save these two lines as <strong>howsmycommute.txt</strong> in the app's folder on the reader. Keep them private.</p>
-        <code class="lines">{{ $readerFile }}</code>
-        <button type="button" class="plain" wire:click="regenerateToken"
-            wire:confirm="The reader will stop updating until you copy the new lines to it. Continue?">Regenerate</button>
+        <p class="muted">The app file has this site's address and your private token inside, so don't share it.</p>
+        <ol>
+            <li>Copy <strong>howsmycommute.xtapp</strong> to the top folder of the reader's SD card.</li>
+            <li>On the reader, open it from All Files to install it.</li>
+            <li>In Settings, Display, set Off wallpaper to Default.</li>
+            <li>Open the app and tap "Use as lock screen".</li>
+        </ol>
+        <p class="actions">
+            <a class="button" href="{{ route('reader.app') }}">Download the app</a>
+            <button type="button" class="plain" wire:click="regenerateToken"
+                wire:confirm="The reader will stop updating until you download and install the app again. Continue?">Replace the token</button>
+        </p>
     </section>
 </div>

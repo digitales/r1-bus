@@ -171,16 +171,14 @@ Attachments are not read. The review page says when there were some.
 
 ### The reader app
 
-`reader/app/` is a mini app for the reader's own XTOS Licorice firmware, build 26111201 or later. Nothing is flashed. It is plain Lua and has to be packed as an `.xtapp` file, for example with `xtpack.py` from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps), which is unofficial:
+`reader/app/` is a mini app for the reader's own XTOS Licorice firmware, build 26111201 or later. Nothing is flashed. The site packs it as an `.xtapp` file with its own address and your token inside, so treat the file like a password.
 
-```sh
-python xtpack.py path/to/r1-bus/reader/app -o howsmycommute.xtapp
-```
-
-1. Copy `howsmycommute.xtapp` to the root of the reader's SD card and open it from All Files to install it. If the Ink App menu is missing, tap Model ten times under Settings, About.
-2. Save the two lines from "Connect the reader" on the admin page as `howsmycommute.txt` in `XTApps/howsmycommute/files/` on the card.
+1. At `/admin/reader`, press "Download the app".
+2. Copy `howsmycommute.xtapp` to the root of the reader's SD card and open it from All Files to install it. If the Ink App menu is missing, tap Model ten times under Settings, About.
 3. Set Settings, Display, Off wallpaper to Default.
 4. Open the app and tap "Use as lock screen".
+
+Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 

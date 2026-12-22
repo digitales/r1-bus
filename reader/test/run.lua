@@ -46,6 +46,15 @@ test('the lock screen asks with the token, draws the answer and sleeps as told',
   has(t, 'To Holborn'); has(t, '73'); has(t, 'Oxford Circus'); has(t, 'min'); has(t, 'Updated 08:21')
 end)
 
+test('an app downloaded from the site needs no settings file', function()
+  package.preload['lib.site'] = function() return { url = 'https://built.test/screen', token = 'inside' } end
+  local ok, h = pcall(start, LOCK, nil, { files = {} })
+  package.preload['lib.site'], package.loaded['lib.site'] = nil, nil
+  assert(ok, h)
+  same(h.requests[1].url, 'https://built.test/screen')
+  same(h.requests[1].headers['Authorization'], 'Bearer inside')
+end)
+
 test('minutes count down from the due time while the clock moves', function()
   local h = start(LOCK, { buses = { { route = '73', destination = 'X', due_at = NOW + 70, minutes = 1 } } })
   h.now = NOW + 30
@@ -87,7 +96,7 @@ end)
 test('without a settings file nothing is sent and the screen says what to do', function()
   local h = start(LOCK, nil, { files = {} })
   same(#h.requests, 0)
-  has(h.draw(), 'Copy howsmycommute.txt')
+  has(h.draw(), 'Download the app again')
 end)
 
 test('a plain http address is refused, so the token is never sent in the clear', function()

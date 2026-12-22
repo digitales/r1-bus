@@ -26,10 +26,12 @@ local function clock(ctx)
   return tonumber(t.epoch_sec), tonumber(t.local_sec)
 end
 
--- url and token, or nil and what is wrong
+-- url and token, or nil and what is wrong. An app downloaded from the site carries them.
 function M.config(ctx)
+  local ok, site = pcall(require, 'lib.site')
+  if ok and type(site) == 'table' and str(site.url) and str(site.token) then return site end
   local s = read(ctx, CONFIG)
-  if not s then return nil, 'Copy howsmycommute.txt into this app\'s folder on the reader.' end
+  if not s then return nil, 'Download the app again from the reader page on your site.' end
   local url = s:match('url%s*=%s*(%S+)')
   local token = s:match('token%s*=%s*(%S+)')
   if not url or not token then return nil, 'howsmycommute.txt needs a url line and a token line.' end
