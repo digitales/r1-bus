@@ -112,9 +112,18 @@ it('keeps an email the model could not read, and can try again', function (mixed
         ->assertSet('reviewing', $email['id']);
 })->with([
     'refused' => [fn () => Http::response(['error' => ['message' => 'No endpoints found']], 404), 'No endpoints found'],
-    'cut short' => [fn () => Http::response(modelAnswer(modelWeek(), 'length')), 'complete answer'],
-    'not JSON' => [fn () => Http::response(['choices' => [['message' => ['content' => 'Sorry']]]]), 'complete answer'],
+    'cut short' => [fn () => Http::response(modelAnswer(modelWeek(), 'length')), 'ran out of room'],
+    'not JSON' => [fn () => Http::response(['choices' => [['message' => ['content' => 'Sorry']]]]), 'format asked for'],
+    'only thought' => [fn () => Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => null]]]]), 'empty answer'],
 ]);
+
+it('leaves room for thinking, and reads JSON inside a code block', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => "Here it is:\n```json\n".json_encode(modelWeek())."\n```"]]]])]);
+
+    inbound()->assertJson(['status' => 'review']);
+
+    Http::assertSent(fn (Request $request) => $request['reasoning'] === ['effort' => 'low'] && $request['max_tokens'] >= 16000);
+});
 
 it('says when the key is missing', function () {
     config(['services.openrouter.key' => null]);
