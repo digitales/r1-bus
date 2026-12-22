@@ -119,7 +119,7 @@ it('finds the council page through GOV.UK and reads all of this year and next', 
             ['date' => '2027-01-22', 'reason' => 'INSET day'],
             ['date' => '2027-05-03', 'reason' => 'Early May bank holiday'],
         ])
-        ->assertSee('Mon 4 Jan 2027 to Fri 12 Feb 2027');
+        ->assertSee('Found 3 terms and 2 days off');
 
     Http::assertSent(fn (Request $request) => str_contains($request->url(), 'openrouter')
         && str_contains($request['messages'][1]['content'], 'Term 3 | Mon 4 Jan | Fri 12 Feb')
@@ -143,8 +143,8 @@ it('warns about dates that are not on the page or skip a half term', function ()
     ])]);
 
     lookupFor()->call('lookUp')
-        ->assertSee('its wording was not found on the page')
-        ->assertSee('it seems to run through a half term');
+        ->assertSet('found.terms.0.warning', 'Check this one: its wording was not found on the page.')
+        ->assertSet('found.terms.1.warning', 'Check this one: it seems to run through a half term.');
 });
 
 it('says what went wrong', function (array $sites, string $page, string $problem) {
@@ -163,17 +163,18 @@ it('says what went wrong', function (array $sites, string $page, string $problem
     'not a link' => [[], 'hilltop', 'not a link to a website'],
 ]);
 
-it('hands the dates to the settings form to be saved', function () {
+it('puts the dates on the calendar to be saved', function () {
     fakeSites();
 
-    lookupFor()->call('lookUp')->call('useDates')
-        ->assertDispatchedTo(SchoolDetails::class, 'term-dates-chosen',
-            terms: [['start' => '2026-09-02', 'end' => '2026-10-23'], ['start' => '2027-01-04', 'end' => '2027-02-12'], ['start' => '2027-04-12', 'end' => '2027-05-28']],
+    lookupFor()->call('lookUp')
+        ->assertDispatchedTo(SchoolDetails::class, 'term-dates-found',
+            terms: [['start' => '2026-09-02', 'end' => '2026-10-23', 'warning' => null], ['start' => '2027-01-04', 'end' => '2027-02-12', 'warning' => null], ['start' => '2027-04-12', 'end' => '2027-05-28', 'warning' => null]],
             closed: ['2027-01-22', '2027-05-03'])
         ->assertSee('press Save');
 });
 
 it('replaces only the terms it covers and keeps days off', function () {
+    Http::fake();
     $store = app(SchoolStore::class);
     $store->saveSettings(schoolSettings(['terms' => [
         ['start' => '2026-11-02', 'end' => '2026-12-18'],
@@ -181,12 +182,14 @@ it('replaces only the terms it covers and keeps days off', function () {
     ]]));
 
     $form = Livewire::test(SchoolDetails::class)
-        ->dispatch('term-dates-chosen', terms: [['start' => '2027-01-04', 'end' => '2027-02-12']], closed: ['2027-01-22'])
+        ->dispatch('term-dates-found', terms: [['start' => '2027-01-04', 'end' => '2027-02-12', 'warning' => 'Check this one.']], closed: ['2027-01-22'])
+        ->assertSee('Check this one.')
+        ->assertSee('Not saved')
         ->assertSee('You have changes to save.');
 
     expect($store->settings()->closed)->toBe(['2026-10-12']);
 
-    $form->call('save')->assertHasNoErrors();
+    $form->call('save')->assertHasNoErrors()->assertDontSee('Check this one.');
 
     expect($store->settings()->terms)->toBe([['start' => '2026-11-02', 'end' => '2026-12-18'], ['start' => '2027-01-04', 'end' => '2027-02-12']])
         ->and($store->settings()->closed)->toBe(['2026-10-12', '2027-01-22']);

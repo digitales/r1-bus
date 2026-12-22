@@ -1,6 +1,10 @@
+import schoolYear from './school-year.js';
 import dayTimeline from './timeline.js';
 
-document.addEventListener('alpine:init', () => window.Alpine.data('dayTimeline', dayTimeline));
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('dayTimeline', dayTimeline);
+    window.Alpine.data('schoolYear', schoolYear);
+});
 
 // Copies the text of the element a [data-copy] button points at.
 document.addEventListener('click', async (event) => {

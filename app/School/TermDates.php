@@ -6,8 +6,6 @@ use App\Exceptions\ExtractionFailed;
 use App\Exceptions\LookupFailed;
 use App\Services\OpenRouter;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -16,12 +14,10 @@ use Illuminate\Support\Str;
  */
 final class TermDates
 {
-    private const BANK_HOLIDAYS = 'https://www.gov.uk/bank-holidays.json';
-
     /** Longer than any half term, so the break in the middle was missed. */
     private const LONGEST_HALF_TERM_DAYS = 65;
 
-    public function __construct(private TermPage $page, private OpenRouter $openRouter) {}
+    public function __construct(private TermPage $page, private OpenRouter $openRouter, private BankHolidays $bankHolidays) {}
 
     /**
      * The whole of this school year, and the next one when it is published.
@@ -94,8 +90,9 @@ final class TermDates
     private function closed(mixed $rows, array $terms): array
     {
         $closed = [];
+        $bankHolidays = array_map(fn (string $date, string $name) => ['date' => $date, 'reason' => $name], array_keys($all = $this->bankHolidays->all()), $all);
 
-        foreach ([...(is_array($rows) ? $rows : []), ...$this->bankHolidays()] as $row) {
+        foreach ([...(is_array($rows) ? $rows : []), ...$bankHolidays] as $row) {
             $date = $this->date($row['date'] ?? null);
             $reason = $row['reason'] ?? null;
 
@@ -115,24 +112,6 @@ final class TermDates
         ksort($closed);
 
         return array_values($closed);
-    }
-
-    /**
-     * @return list<array{date: string, reason: string}>
-     */
-    private function bankHolidays(): array
-    {
-        try {
-            $events = Http::timeout(8)->get(self::BANK_HOLIDAYS)->json('england-and-wales.events');
-        } catch (ConnectionException) {
-            $events = null;
-        }
-
-        if (! is_array($events)) {
-            throw new LookupFailed('Could not get the bank holidays from GOV.UK. Try again in a moment.');
-        }
-
-        return array_map(fn (array $event) => ['date' => $event['date'] ?? '', 'reason' => $event['title'] ?? ''], $events);
     }
 
     private function date(mixed $value): ?CarbonImmutable
