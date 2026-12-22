@@ -82,7 +82,7 @@ M.encode, M.decode = encode, decode
 -- opts: files = {name = text}, now = epoch, offset = seconds east of UTC, net = false for none,
 --       reply = {status, body} or nil for no answer
 function M.new(opts)
-  local host = { files = opts.files or {}, requests = {}, drawn = {}, done = 0, now = opts.now, reply = opts.reply }
+  local host = { files = opts.files or {}, requests = {}, timers = {}, drawn = {}, done = 0, now = opts.now, reply = opts.reply }
   local function font(size, name)
     return { line_height = size, name = name, measure = function(_, s) return utf8.len(s) * size * 13 // 24 end }
   end
@@ -106,12 +106,14 @@ function M.new(opts)
       if opts.bad_image then return nil, 'decode_failed' end
       return { bytes = bytes, release = function() end }
     end },
+    after = function(_, ms, fn) host.timers[#host.timers + 1] = { ms = ms, fn = fn } end,
     invalidate = function() host.invalidated = true end,
   }
   if opts.net ~= false then
     ctx.net = { request = function(_, spec, fn)
       host.requests[#host.requests + 1] = spec
       local r = host.reply
+      if type(r) == 'function' then r = r(spec) end
       host.answer = function() fn(ctx, r and { status = r[1], ok = true, body = r[2] } or { ok = false, err = 'no_network' }) end
       if not opts.wait then host.answer() end
       return {}

@@ -4,6 +4,7 @@ use App\School\SchoolStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 
 function extraction(array $overrides = []): array
 {
@@ -247,4 +248,51 @@ it('says which email the week came from', function () {
     $store->saveEmail(['id' => 'x', 'subject' => 'Next week', 'received_at' => now()->getTimestamp(), 'sent_at' => CarbonImmutable::parse('2026-10-02 16:00')->getTimestamp()]);
     $store->publish($week, 'x');
     screenAt('2026-10-05 10:00')->assertJsonPath('source', 'Email of Fri 2 Oct');
+});
+
+function readerDay(string $day): TestResponse
+{
+    return test()->withToken(app(SchoolStore::class)->readerToken())->getJson('/api/reader/screen?day='.$day);
+}
+
+it('says which days are either side, skipping those with nothing on', function () {
+    app(SchoolStore::class)->publish(extraction(['events' => [schoolEvent('2026-10-10', 'Autumn fair')]]), 'x');
+
+    screenAt('2026-10-09 10:00')->assertJsonPath('day', '2026-10-09')->assertJsonPath('previous', '2026-10-08')->assertJsonPath('next', '2026-10-10');
+    // Sunday has nothing, and Monday the 12th is a day off.
+    readerDay('2026-10-10')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('message', 'No school.')->assertJsonPath('rows.0.text', 'Autumn fair')->assertJsonPath('next', '2026-10-13');
+    readerDay('2026-09-02')->assertJsonPath('previous', null);
+    readerDay('2026-12-18')->assertJsonPath('next', null);
+});
+
+it('goes through today even when there is no school', function () {
+    screenAt('2026-10-28 11:00')->assertJsonPath('previous', '2026-10-23')->assertJsonPath('next', '2026-11-02');
+    readerDay('2026-11-02')->assertJsonPath('previous', '2026-10-28');
+    screenAt('2026-08-20 11:00')->assertJsonPath('previous', null)->assertJsonPath('next', '2026-09-02');
+});
+
+it('shows another day with what it needs, that week\'s topics and its first buses', function () {
+    app(SchoolStore::class)->publish(extraction([
+        'week_commencing' => '2026-10-05',
+        'book' => ['text' => 'A made-up book', 'detail' => null, 'quote' => null],
+        'events' => [schoolEvent('2026-10-08', 'School finishes', '13:45', 'early_finish')],
+    ]), 'x');
+    screenAt('2026-10-06 10:00');
+
+    readerDay('2026-10-08')
+        ->assertJsonPath('mode', 'day')
+        ->assertJsonPath('heading', 'Thursday')
+        ->assertJsonPath('subheading', '8 October')
+        ->assertJsonPath('rows.0.text', 'School finishes 13:45')
+        ->assertJsonPath('topics.0.text', 'A made-up book')
+        ->assertJsonPath('source', 'First buses 08:20');
+    readerDay('2026-10-05')->assertJsonPath('heading', 'Yesterday')->assertJsonPath('message', 'Nothing extra to bring or remember.');
+    readerDay('2026-10-13')->assertJsonPath('topics', []);
+});
+
+it('gives the live screen for today and refuses a day that is not a date', function () {
+    screenAt('2026-10-05 08:30');
+
+    readerDay('2026-10-05')->assertJsonPath('mode', 'buses');
+    readerDay('tomorrow')->assertUnprocessable();
 });

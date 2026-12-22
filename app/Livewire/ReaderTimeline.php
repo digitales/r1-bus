@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\PicksMoment;
 use App\School\DayPlan;
 use App\School\SchoolCalendar;
 use App\School\SchoolStore;
@@ -9,9 +10,7 @@ use App\School\ScreenBuilder;
 use App\Trains\Journey;
 use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -19,41 +18,11 @@ use Livewire\Component;
  */
 class ReaderTimeline extends Component
 {
-    /** Both empty means now. */
-    #[Url]
-    public string $date = '';
-
-    #[Url]
-    public string $time = '';
-
-    public function show(string $date, string $time): void
-    {
-        $this->date = $date;
-        $this->time = $time;
-    }
-
-    public function now(): void
-    {
-        $this->reset('date', 'time');
-    }
-
-    public function step(int $minutes): void
-    {
-        $at = $this->at()->addMinutes($minutes);
-        $this->show($at->format('Y-m-d'), $at->format('H:i'));
-    }
+    use PicksMoment;
 
     public function render(SchoolStore $store, ScreenBuilder $screens, TrainStore $trains): View
     {
         $at = $this->at();
-        $screen = $screens->at($at);
-        // Neither can say what was or will be due at another time.
-        $source = ['buses' => 'TfL', 'trains' => 'National Rail'][$screen['mode']] ?? null;
-
-        if ($source === null) {
-            $screen['updated'] = $at->format('H:i');
-        }
-
         $settings = $store->settings();
         $calendar = $settings === null ? null : new SchoolCalendar($settings, $store->events());
         $day = $at->startOfDay();
@@ -63,30 +32,10 @@ class ReaderTimeline extends Component
         return view('livewire.reader-timeline', [
             'at' => $at,
             'live' => $this->isNow(),
-            'screen' => $screen,
-            'source' => $source,
+            'screen' => $screens->at($at),
             'moments' => $calendar?->isSchoolDay($day) ? $this->moments($calendar->plan($day), $day, $headings) : [],
             'nextSchoolDay' => $calendar?->nextSchoolDay($day->addDay()),
         ]);
-    }
-
-    private function at(): CarbonImmutable
-    {
-        $now = CarbonImmutable::now(config('bus.timezone'));
-
-        if ($this->isNow()) {
-            return $now;
-        }
-
-        // A field can be half typed, and the address bar can hold anything.
-        $given = Validator::make(['date' => $this->date, 'time' => $this->time], ['date' => 'date_format:Y-m-d', 'time' => 'date_format:H:i'])->valid();
-
-        return CarbonImmutable::parse(($given['date'] ?? $now->format('Y-m-d')).' '.($given['time'] ?? $now->format('H:i')), config('bus.timezone'));
-    }
-
-    private function isNow(): bool
-    {
-        return $this->date === '' && $this->time === '';
     }
 
     /**

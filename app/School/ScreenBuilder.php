@@ -66,6 +66,50 @@ final class ScreenBuilder
         };
     }
 
+    /**
+     * One day for someone paging through them, and the days either side. Today
+     * is the live screen.
+     */
+    public function onDay(CarbonInterface $now, ?CarbonInterface $day = null): array
+    {
+        $today = CarbonImmutable::instance($now)->setTimezone(config('bus.timezone'))->startOfDay();
+        $day = $day === null ? $today : CarbonImmutable::parse($day->format('Y-m-d'), config('bus.timezone'));
+        $settings = $this->store->settings();
+
+        if ($settings === null || $settings->terms === []) {
+            return $this->at($now) + ['day' => $today->format('Y-m-d'), 'previous' => null, 'next' => null];
+        }
+
+        $calendar = new SchoolCalendar($settings, $this->store->events());
+        $screen = $day->isSameDay($today) ? $this->at($now) : $this->anotherDay($today, $day, $calendar);
+
+        return $screen + ['day' => $day->format('Y-m-d')]
+            + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today));
+    }
+
+    private function anotherDay(CarbonImmutable $today, CarbonImmutable $day, SchoolCalendar $calendar): array
+    {
+        $school = $calendar->isSchoolDay($day);
+        $rows = $this->needs($day, $calendar, false);
+        $heading = match ((int) $today->diffInDays($day)) {
+            1 => 'Tomorrow',
+            -1 => 'Yesterday',
+            default => $day->format('l'),
+        };
+
+        return $this->screen($today, 'day', $heading, $day->format($heading === $day->format('l') ? 'j F' : 'l j F'), [
+            'rows' => $rows,
+            'topics' => $school ? $this->topics($day) : [],
+            'modules' => $this->store->layout()->shown(),
+            'message' => match (true) {
+                ! $school => 'No school.',
+                $rows === [] => 'Nothing extra to bring or remember.',
+                default => null,
+            },
+            'source' => $school ? $this->travelStarts('First', $calendar->plan($day)->firstTravel()) : null,
+        ]);
+    }
+
     private function travelFooter(DayPlan $plan, CarbonImmutable $now): ?string
     {
         $next = $plan->nextTravel($now);
@@ -164,15 +208,8 @@ final class ScreenBuilder
             array_push($rows, ...$this->needs($day, $calendar, $day->isSameDay($now)));
         }
 
-        $topics = [];
-
+        $topics = $this->topics($now);
         $modules = $this->store->layout()->shown();
-
-        foreach (array_column($modules, 'id') as $key) {
-            if (isset($week[$key])) {
-                $topics[] = ['key' => $key, 'label' => ScreenLayout::MODULES[$key], 'text' => $week[$key]['text'], 'detail' => $week[$key]['detail']];
-            }
-        }
 
         return $this->screen($now, 'week', 'Week of '.$monday->format('j F'), $settings->class, [
             'rows' => $rows,
@@ -182,6 +219,25 @@ final class ScreenBuilder
             'footer' => $footer,
             'source' => $topics === [] || empty($week['email_date']) ? null : 'Email of '.CarbonImmutable::createFromTimestamp($week['email_date'], config('bus.timezone'))->format('D j M'),
         ], $refresh);
+    }
+
+    /**
+     * The book, phonics and maths of the week $day is in, in the chosen order.
+     *
+     * @return list<array{key: string, label: string, text: string, detail: ?string}>
+     */
+    private function topics(CarbonImmutable $day): array
+    {
+        $week = $this->store->weeks()[$day->startOfWeek()->format('Y-m-d')] ?? [];
+        $topics = [];
+
+        foreach (array_column($this->store->layout()->shown(), 'id') as $key) {
+            if (isset($week[$key])) {
+                $topics[] = ['key' => $key, 'label' => ScreenLayout::MODULES[$key], 'text' => $week[$key]['text'], 'detail' => $week[$key]['detail']];
+            }
+        }
+
+        return $topics;
     }
 
     /**

@@ -29,14 +29,14 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 ## The website
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
-- `/admin` shows what needs doing, both screens as they are now, and the next school day.
+- `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
 - `/admin/buses` holds the bus stops that both devices choose from.
 - `/admin/trains` keeps the train journeys and shows their next departures.
 - `/admin/reader` is the X4 Pro: its timeline, school screen, preview and set up, each on its own tab.
-- `/admin/r1` chooses the stops the R1 shows, and has its link.
+- `/admin/r1` chooses the stops the R1 shows, and has its link. `/admin/r1/preview` shows its screen at any date and time.
 
 `x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
 
@@ -213,6 +213,8 @@ Attachments are not read. The review page says when there were some.
 Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
 The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. Trains are drawn the same way. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
+
+In the open app the side buttons, a swipe, or Back and Next on the screen turn to the previous or next day. Days without school or anything on are skipped. "Today", the Back key or two minutes without a press returns to the live screen. The lock screen always shows the live screen, because the firmware gives it no key presses.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 

@@ -10,6 +10,7 @@ use App\Services\WindowResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class DeviceController extends Controller
@@ -24,7 +25,22 @@ class DeviceController extends Controller
 
     public function arrivals(Request $request, WindowResolver $windows, ArrivalsService $arrivals): JsonResponse
     {
-        $now = CarbonImmutable::now();
+        return $this->answer($request, $windows, $arrivals, CarbonImmutable::now());
+    }
+
+    /**
+     * What the R1 would be told at another time, for the previews in the
+     * admin. TfL only knows the buses due now, so those are always live.
+     */
+    public function preview(Request $request, WindowResolver $windows, ArrivalsService $arrivals, ?string $at = null): JsonResponse
+    {
+        abort_unless($at === null || Validator::make(['at' => $at], ['at' => 'date_format:Y-m-d\TH:i'])->passes(), 404);
+
+        return $this->answer($request, $windows, $arrivals, CarbonImmutable::parse($at ?? 'now', config('bus.timezone')));
+    }
+
+    private function answer(Request $request, WindowResolver $windows, ArrivalsService $arrivals, CarbonImmutable $now): JsonResponse
+    {
         $slot = $windows->current($now);
 
         if ($slot === null && ! $request->boolean('check')) {
@@ -44,10 +60,10 @@ class DeviceController extends Controller
             return response()->json($this->payload('no_stop', ['direction' => $direction->value]));
         }
 
-        return response()->json($this->live($now, $result));
+        return response()->json($this->live($result));
     }
 
-    private function live(CarbonImmutable $now, ArrivalsResult $result): array
+    private function live(ArrivalsResult $result): array
     {
         $fetchedAt = $result->fetchedAt->setTimezone(config('bus.timezone'));
 
@@ -63,7 +79,7 @@ class DeviceController extends Controller
             'fetched_label' => $fetchedAt->format('H:i'),
             'stale' => $result->stale,
             'stale_minutes' => $result->stale
-                ? intdiv($now->getTimestamp() - $fetchedAt->getTimestamp(), 60)
+                ? intdiv(now()->getTimestamp() - $fetchedAt->getTimestamp(), 60)
                 : 0,
         ]);
     }

@@ -4,9 +4,9 @@ namespace App\Livewire;
 
 use App\Enums\Direction;
 use App\Enums\Slot;
+use App\Livewire\Concerns\PicksMoment;
 use App\School\SchoolCalendar;
 use App\School\SchoolStore;
-use App\Services\DeviceToken;
 use App\Services\StopList;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -16,7 +16,9 @@ use Livewire\Component;
 
 class Overview extends Component
 {
-    public function render(SchoolStore $school, StopList $stops, DeviceToken $token): View
+    use PicksMoment;
+
+    public function render(SchoolStore $school, StopList $stops): View
     {
         $now = CarbonImmutable::now(config('bus.timezone'));
         $today = $now->startOfDay();
@@ -37,7 +39,8 @@ class Overview extends Component
             'schoolDay' => $schoolDay,
             'periods' => $periods,
             'schoolStops' => $settings?->stops ?? [],
-            'r1Url' => route('r1.show', ['token' => $token->current()]),
+            'at' => $this->at(),
+            'live' => $this->isNow(),
             'services' => [
                 ['School email reading', filled(config('services.openrouter.key')), 'On, using '.config('services.openrouter.model'), 'Off. OPENROUTER_API_KEY is not set on the server.'],
                 ['Email forwarding', filled(config('school.inbound_secret')), 'On', 'Off. SCHOOL_INBOUND_SECRET is not set on the server. Pasting an email still works.'],

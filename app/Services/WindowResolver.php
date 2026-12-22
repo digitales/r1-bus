@@ -37,6 +37,30 @@ final class WindowResolver
     }
 
     /**
+     * When the screen changes on this day, and the slot that starts then, or
+     * null when one ends.
+     *
+     * @return list<array{at: CarbonImmutable, slot: ?Slot}>
+     */
+    public function changes(CarbonInterface $day): array
+    {
+        $local = $this->local($day);
+
+        if (! $this->isActiveDay($local)) {
+            return [];
+        }
+
+        $changes = [];
+
+        foreach (Slot::cases() as $slot) {
+            $changes[] = ['at' => $this->edge($local, $slot, 'start'), 'slot' => $slot];
+            $changes[] = ['at' => $this->edge($local, $slot, 'end'), 'slot' => null];
+        }
+
+        return $changes;
+    }
+
+    /**
      * @return array{0: Slot, 1: CarbonImmutable}
      */
     private function next(CarbonInterface $now): array
