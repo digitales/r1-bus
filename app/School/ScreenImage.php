@@ -52,21 +52,22 @@ final class ScreenImage
 
     /**
      * @param  array<string, mixed>  $screen  what ScreenBuilder returns
+     * @param  bool  $keepTrains  for made-up trains, which stay the same
      * @return string|null a PNG, or null for buses, which the reader counts down itself, and on a server that cannot draw text
      */
-    public function png(array $screen): ?string
+    public function png(array $screen, bool $keepTrains = false): ?string
     {
         if (($screen['mode'] ?? null) === 'buses' || ($screen['buses'] ?? []) !== [] || ! function_exists('imagettftext')) {
             return null;
         }
 
-        // Different almost every time, so there is no use in keeping it.
-        if (($screen['trains'] ?? []) !== []) {
+        // Real ones differ almost every time, so there is no use in keeping them.
+        if (! $keepTrains && ($screen['trains'] ?? []) !== []) {
             return $this->draw($screen);
         }
 
         // Drawing takes a moment, and most requests ask for the picture they had before.
-        $drawn = Arr::only($screen, ['mode', 'heading', 'subheading', 'rows', 'topics', 'modules', 'message', 'source']);
+        $drawn = Arr::only($screen, ['mode', 'heading', 'subheading', 'trains', 'rows', 'topics', 'modules', 'message', 'source']);
         $key = 'screen-image:'.md5(serialize($drawn).filemtime(__FILE__));
 
         return base64_decode(Cache::remember($key, now()->addDay(), fn () => base64_encode($this->draw($drawn))));

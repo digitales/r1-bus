@@ -8,8 +8,12 @@ it('shows the home page to anyone, with only made-up stops', function () {
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('The next bus, on a screen by the door')
+        ->assertSee('The next bus or train, on a screen by the door')
         ->assertSee('Angel Station, Stop F')
+        ->assertSee('Diverted at Example Street')
+        ->assertSee('From London Kings Cross')
+        ->assertSee('Likely from 14:00, take coats')
+        ->assertSeeInOrder(['Powered by TfL Open Data and National Rail', 'MET Norway', 'CC BY 4.0'])
         ->assertDontSee('Secret Lane')
         ->assertDontSee('Hidden Class');
 });
