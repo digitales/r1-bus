@@ -1,7 +1,7 @@
-@props(['screen'])
+@props(['screen', 'example' => false])
 {{-- Draws what App\School\ScreenBuilder returns, the way the lock screen reader does. --}}
 <div {{ $attributes->class('reader') }}>
-    @php($picture = app(App\School\ScreenImage::class)->png($screen))
+    @php($picture = app(App\School\ScreenImage::class)->png($screen, $example))
     <div class="reader-screen" @if ($picture) data-picture @endif>
         @if ($picture)
             <img src="data:image/png;base64,{{ base64_encode($picture) }}" alt="" width="480" height="720" class="reader-picture">
