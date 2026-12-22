@@ -55,6 +55,21 @@ final readonly class SchoolSettings
             'periods.*.follows_finish' => ['boolean'],
             'allowed_senders' => ['array', 'list'],
             'allowed_senders.*' => ['string', 'max:200'],
+        ], [
+            'terms.*.end.after_or_equal' => 'A term cannot end before it starts.',
+            'periods.*.end.after' => 'Bus times cannot end before they start.',
+            'periods.*.stop.required' => 'Pick a stop for these times.',
+        ], [
+            'terms.*.start' => 'first day',
+            'terms.*.end' => 'last day',
+            'closed.*' => 'date',
+            'normal_finish' => 'finish time',
+            'stops.*.name' => 'stop name',
+            'stops.*.heading' => 'title on the reader',
+            'stops.*.routes.*' => 'route',
+            'periods.*.start' => 'start time',
+            'periods.*.end' => 'end time',
+            'allowed_senders.*' => 'sender',
         ])->after(function ($validator) use ($data) {
             foreach ($data['periods'] ?? [] as $index => $period) {
                 $stop = is_array($period) ? ($period['stop'] ?? null) : null;

@@ -26,12 +26,23 @@ When a period ends, the screen goes back to outward.
 
 If TfL stops answering, the app serves the last good result for up to 15 minutes and the footer says how old it is. If the R1 loses its connection for a minute, the bus times come off the screen. Old bus times are worse than none.
 
+## The website
+
+- `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
+- `/admin` shows what needs doing, both screens as they are now, and the next school day.
+- `/admin/emails` is where school emails are checked and approved.
+- `/admin/reader` and `/admin/r1` set up the two devices.
+
+`x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
+
 ## Run it locally
 
-You need PHP 8.3 or newer and Composer. Node is only needed for the page script tests.
+You need PHP 8.4 or newer, Composer and Node.
 
 ```sh
 composer install
+npm ci
+npm run build
 cp .env.example .env
 php artisan key:generate
 php artisan bus:make-admin you@example.com
@@ -40,7 +51,9 @@ php artisan serve
 
 Locally `bus.json` is written to `storage/app/private/`. Delete it to start again.
 
-Then open `http://localhost:8000/login`, sign in, and search for a stop in each Outward and Inward box. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
+`npm run build` makes the styles for the home page and the admin. While working on them, run `npm run dev` instead.
+
+Then open `http://localhost:8000/login`, sign in, and search for a stop in each Outward and Inward box under Rabbit R1. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
 
 `TFL_APP_KEY` in `.env` is optional locally. TfL rate limits requests without a key, so set one in production. Keys are free from the [TfL API portal](https://api-portal.tfl.gov.uk/).
 
@@ -64,8 +77,9 @@ Deploy it to any host that runs Laravel and can give it a disk that survives a d
    QUEUE_CONNECTION=sync
    ```
 
-3. Remove `php artisan migrate` from the deploy commands if it is there. There is nothing to migrate.
-4. Deploy, then run this once from the environment's command runner:
+3. Make sure the build commands include `npm ci` and `npm run build`. Without them every page except the R1's fails.
+4. Remove `php artisan migrate` from the deploy commands if it is there. There is nothing to migrate.
+5. Deploy, then run this once from the environment's command runner:
 
    ```sh
    php artisan bus:make-admin you@example.com
@@ -79,7 +93,7 @@ To try it before deploying, tunnel the local server with `cloudflared tunnel --u
 
 ### 2. Copy the R1 link
 
-Sign in at `/login` on the public address and set your stops. The "R1 link" card at the bottom of the admin page shows a URL like `https://your-host/r1/<token>`. Copy it.
+Sign in at `/login` on the public address and set your stops. The "R1 link" section at the bottom of `/admin/r1` shows a URL like `https://your-host/r1/<token>`. Copy it.
 
 ### 3. Make the QR code
 
@@ -101,7 +115,7 @@ Point the R1 camera at the QR code. The creation appears on the device. Open it 
 
 ### Keep the link private
 
-The token in the R1 link is the only thing protecting the page. Anyone with the link or the QR code can see your bus times. If it leaks, press "Regenerate" on the admin page. The old link stops working at once, so make a new QR code and scan it again.
+The token in the R1 link is the only thing protecting the page. Anyone with the link or the QR code can see your bus times. If it leaks, press "Replace link" on that page. The old link stops working at once, so make a new QR code and scan it again.
 
 ## Lock screen reader
 
@@ -119,7 +133,7 @@ An approved early finish moves the afternoon periods by the same amount.
 
 ### Settings
 
-Sign in and open `/admin/reader`. The settings are JSON, kept in `school.json` next to `bus.json` on the private disk. They say where a child will be and when, so do not commit real ones.
+Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the bottom shows the same settings as text for pasting a whole set. They are kept in `school.json` next to `bus.json` on the private disk. They say where a child will be and when, so do not commit real ones.
 
 ```json
 {
@@ -150,7 +164,7 @@ Sign in and open `/admin/reader`. The settings are JSON, kept in `school.json` n
 
 ### School emails
 
-A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/reader`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
+A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
 
 Set these on the host:
 
@@ -160,7 +174,7 @@ OPENROUTER_MODEL=anthropic/claude-haiku-5.5
 SCHOOL_INBOUND_SECRET=a-long-random-string
 ```
 
-You can paste an email into the page straight away. To forward them instead, deploy the worker in `email-worker/`. It needs a domain whose email goes through Cloudflare Email Routing:
+You can paste an email into that page straight away. The overview at `/admin` says whether the key and the secret are set. To forward them instead, deploy the worker in `email-worker/`. It needs a domain whose email goes through Cloudflare Email Routing:
 
 1. Put the site's address in `email-worker/wrangler.toml`.
 2. Run `npm install`, `npx wrangler secret put INBOUND_SECRET` with the same secret, and `npm run deploy` in `email-worker/`.

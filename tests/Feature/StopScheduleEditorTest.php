@@ -61,10 +61,10 @@ beforeEach(function () {
     $this->actingAs(makeAdmin());
 });
 
-it('renders on the admin page with both cards and the R1 link', function () {
+it('renders on the R1 page with both slots and the R1 link', function () {
     $token = app(DeviceToken::class)->current();
 
-    $this->get('/admin')
+    $this->get('/admin/r1')
         ->assertOk()
         ->assertSeeLivewire(StopScheduleEditor::class)
         ->assertSeeInOrder(['Morning stops', 'Outward', 'No stop set', 'Inward', 'No stop set'])

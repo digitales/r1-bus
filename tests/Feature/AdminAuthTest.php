@@ -8,9 +8,9 @@ it('sends guests from admin to the login page', function () {
     $this->get('/admin')->assertRedirect('/login');
 });
 
-it('redirects the home page to admin', function () {
-    $this->get('/')->assertRedirect('/admin');
-});
+it('sends guests to the login page from every admin page', function (string $path) {
+    $this->get($path)->assertRedirect('/login');
+})->with(['/admin/emails', '/admin/reader', '/admin/r1']);
 
 it('shows the login form', function () {
     $this->get('/login')->assertOk()->assertSee('Sign in');

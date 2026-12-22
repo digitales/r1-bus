@@ -8,6 +8,7 @@
         "test": "node --test tests/js/"
     },
     "devDependencies": {
+        "@fontsource-variable/mona-sans": "^5.3.1",
         "@tailwindcss/vite": "^4.0.0",
         "concurrently": "^10.0.3",
         "laravel-vite-plugin": "^3.1",
