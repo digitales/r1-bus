@@ -124,13 +124,13 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 
 | When | Shows |
 | --- | --- |
-| Inside a block you set on a school day | What the block says: buses, the week, today or what is next |
-| Between two bus blocks | The week: dates, book, phonics and maths |
-| Before the first bus block | What today needs |
-| After the last bus block, if tomorrow is a school day | What tomorrow needs |
+| Inside a block you set on a school day | What the block says: buses, trains, the week, today or what is next |
+| Between two bus or train blocks | The week: dates, book, phonics and maths |
+| Before the first bus or train block | What today needs |
+| After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
 | Weekends and holidays | When school is back |
 
-Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
+Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 
 An approved early finish moves the blocks marked for it by the same amount.
 
@@ -163,7 +163,7 @@ Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the 
 ```
 
 - `routes` limits the buses shown. Leave it empty for every route.
-- `periods` are the blocks of the timeline. `view` is `buses`, `week`, `today` or `tomorrow`, and buses when left out. Only buses need a `stop`.
+- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
@@ -200,7 +200,7 @@ Attachments are not read. The review page says when there were some.
 
 Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
-The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
+The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader`. See any date and time without the reader at `/admin/preview`. Trains are drawn the same way. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 

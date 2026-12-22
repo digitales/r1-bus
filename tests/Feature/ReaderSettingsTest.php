@@ -24,7 +24,7 @@ it('saves the form without changing anything it did not touch', function () {
 
     // The form always writes these, which are optional in the JSON.
     $expected = schoolSettings(['class' => 'Year 1', 'note' => 'kept']);
-    $expected['periods'] = array_map(fn (array $period) => $period + ['follows_finish' => false, 'view' => 'buses', 'check_minutes' => null], $expected['periods']);
+    $expected['periods'] = array_map(fn (array $period) => $period + ['follows_finish' => false, 'view' => 'buses', 'check_minutes' => null, 'journey' => null], $expected['periods']);
 
     expect($store->rawSettings())->toEqual($expected);
 });
@@ -58,7 +58,7 @@ it('sets up a reader from nothing', function () {
     expect($settings->terms)->toBe([['start' => '2027-01-04', 'end' => '2027-02-12']])
         ->and($settings->closed)->toBe(['2027-01-22'])
         ->and($settings->stops)->toBe(['angel-station' => ['naptan_id' => '490000007F', 'name' => 'Angel Station', 'letter' => 'F', 'heading' => 'To Holborn', 'routes' => ['19', '38']]])
-        ->and($settings->periods)->toBe([['start' => '08:20', 'end' => '09:00', 'view' => ReaderView::Buses, 'stop' => 'angel-station', 'follows_finish' => false, 'check_minutes' => null]])
+        ->and($settings->periods)->toBe([['start' => '08:20', 'end' => '09:00', 'view' => ReaderView::Buses, 'stop' => 'angel-station', 'journey' => null, 'follows_finish' => false, 'check_minutes' => null]])
         ->and($settings->allowedSenders)->toBe(['school.test', 'me@home.test']);
 });
 
@@ -116,7 +116,7 @@ it('saves what a block shows and how often the reader checks', function () {
         ->assertSee('every 20 min');
 
     expect(app(SchoolStore::class)->settings()->periods[2])->toBe([
-        'start' => '12:00', 'end' => '13:00', 'view' => ReaderView::Today, 'stop' => null, 'follows_finish' => false, 'check_minutes' => 20,
+        'start' => '12:00', 'end' => '13:00', 'view' => ReaderView::Today, 'stop' => null, 'journey' => null, 'follows_finish' => false, 'check_minutes' => 20,
     ]);
 });
 

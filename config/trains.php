@@ -17,4 +17,11 @@ return [
     // National Rail sends at most 10 trains with their calling points.
     'max_trains' => 10,
 
+    // How many the lock screen reader has room for.
+    'max_on_reader' => 6,
+
+    // Seconds between the reader's wakes while trains are showing, unless the
+    // block says otherwise. It shows clock times, so nothing counts down.
+    'reader_refresh_seconds' => 300,
+
 ];

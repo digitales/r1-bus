@@ -1,7 +1,11 @@
 <?php
 
+use App\Enums\ReaderView;
 use App\Exceptions\TrainsUnavailable;
+use App\Livewire\ReaderSettings;
+use App\Livewire\ReaderTimeline;
 use App\Livewire\TrainJourneys;
+use App\School\SchoolStore;
 use App\Trains\DeparturesService;
 use App\Trains\Journey;
 use App\Trains\Station;
@@ -12,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 function journey(): Journey
@@ -165,4 +170,87 @@ it('explains how to get a key until there is one', function () {
     app(TrainStore::class)->add(journey());
 
     Livewire::test(TrainJourneys::class)->assertSee('NATIONAL_RAIL_API_KEY')->assertSee('Times show here once the key is set.');
+});
+
+/** School settings with a train block from 08:20 to 09:00, and that journey saved. */
+function trainPeriods(array $block = []): array
+{
+    app(TrainStore::class)->add(journey());
+
+    return schoolSettings(['periods' => [$block + ['start' => '08:20', 'end' => '09:00', 'view' => 'trains', 'journey' => 'kgx-cbg']]]);
+}
+
+it('shows trains on the reader inside their block', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods());
+    $this->travelTo(CarbonImmutable::parse('2026-10-05 08:30:00', 'Europe/London'));
+    Http::fake(['api1.raildata.org.uk/*' => Http::response(trainBoard([
+        trainService('08:35', 'On time'), trainService('08:41', '08:52', ['platform' => null]), trainService('08:50', 'Cancelled'),
+    ]))]);
+
+    $screen = screenAt('2026-10-05 08:30')
+        ->assertJsonPath('mode', 'trains')
+        ->assertJsonPath('heading', 'To Cambridge')
+        ->assertJsonPath('subheading', 'From London Kings Cross')
+        ->assertJsonPath('refresh_seconds', 300)
+        ->assertJsonPath('trains.0', ['time' => '08:35', 'status' => 'On time', 'on_time' => true, 'cancelled' => false, 'detail' => 'Platform 4, arrives 09:00', 'destination' => 'Ely'])
+        ->assertJsonPath('trains.1.status', 'Expected 08:52')
+        ->assertJsonPath('trains.1.detail', 'Arrives 09:00')
+        ->assertJsonPath('rows.2', ['label' => '08:50', 'text' => 'Cancelled', 'detail' => 'Platform 4', 'style' => 'bold']);
+
+    expect(base64_decode($screen->json('image')))->toStartWith("\x89PNG");
+});
+
+it('fits the day around trains as it does around buses', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods());
+
+    screenAt('2026-10-05 07:00')->assertJsonPath('mode', 'day')->assertJsonPath('footer', 'First trains 08:20');
+    screenAt('2026-10-05 10:00')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('footer', 'First trains 08:20');
+});
+
+it('checks as often as the block says and wakes when it ends', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods(['end' => '08:50', 'check_minutes' => 20]));
+    Http::fake(['api1.raildata.org.uk/*' => Http::response(trainBoard([]))]);
+
+    screenAt('2026-10-05 08:25')->assertJsonPath('refresh_seconds', 1200)->assertJsonPath('message', 'No direct trains in the next 2 hours.');
+    screenAt('2026-10-05 08:45')->assertJsonPath('refresh_seconds', 600);
+});
+
+it('says why there are no trains on the reader', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods());
+    Http::fake(['api1.raildata.org.uk/*' => Http::response('', 500)]);
+    screenAt('2026-10-05 08:30')->assertOk()->assertJsonPath('message', 'National Rail answered 500.');
+
+    app(TrainStore::class)->remove('kgx-cbg');
+    screenAt('2026-10-05 08:30')->assertOk()->assertJsonPath('mode', 'trains')->assertJsonPath('message', 'This journey was removed. Pick another on the timeline.');
+});
+
+it('needs a journey on a train block', function (?string $journey) {
+    app(SchoolStore::class)->saveSettings(trainPeriods(['journey' => $journey]));
+})->with([null, '', 'cambridge'])->throws(ValidationException::class);
+
+it('lists trains among the changes of a day', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods());
+    Http::fake(['api1.raildata.org.uk/*' => Http::response(trainBoard([]))]);
+
+    $page = Livewire::test(ReaderTimeline::class, ['date' => '2026-10-06', 'time' => '08:30'])->assertSee('National Rail only gives live times');
+
+    expect($page->viewData('moments')[1])->toBe(['time' => '08:20', 'label' => 'To Cambridge']);
+});
+
+it('puts a journey on the timeline', function () {
+    app(SchoolStore::class)->saveSettings(schoolSettings());
+    app(TrainStore::class)->add(journey());
+
+    $page = Livewire::test(ReaderSettings::class)
+        ->call('addBlock', '17:00', '18:00')
+        ->set('form.periods.4.view', 'trains')
+        ->assertSee('Pick a journey')
+        ->call('save')
+        ->assertHasErrors('form.periods.4.journey')
+        ->set('form.periods.4.journey', 'kgx-cbg')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(last(app(SchoolStore::class)->settings()->periods))->toMatchArray(['view' => ReaderView::Trains, 'stop' => null, 'journey' => 'kgx-cbg'])
+        ->and(last($page->viewData('timeline')['blocks'])['label'])->toBe('To Cambridge');
 });

@@ -45,8 +45,8 @@
 
     <figure class="w-full max-w-sm" wire:loading.class="opacity-60" wire:target="show,step,now">
         <x-reader-device label="The lock screen reader at this time"><x-reader-screen :screen="$screen" /></x-reader-device>
-        @if ($buses && ! $live)
-            <figcaption class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">TfL only gives live times, so these are the buses due now, not at {{ $at->format('H:i') }}.</figcaption>
+        @if ($source && ! $live)
+            <figcaption class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">{{ $source }} only gives live times, so these are the {{ $screen['mode'] }} due now, not at {{ $at->format('H:i') }}.</figcaption>
         @endif
     </figure>
 </div>
