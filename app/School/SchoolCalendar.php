@@ -51,12 +51,13 @@ final readonly class SchoolCalendar
      * The nearest day before and after $day that is worth looking at: a school
      * day, a day with something on it, or today.
      *
+     * @param  callable(CarbonImmutable): bool  $hasSomething
      * @return array{previous: ?CarbonImmutable, next: ?CarbonImmutable}
      */
-    public function neighbours(CarbonImmutable $day, CarbonImmutable $today): array
+    public function neighbours(CarbonImmutable $day, CarbonImmutable $today, callable $hasSomething): array
     {
         $dates = [...array_column($this->settings->terms, 'start'), ...array_column($this->settings->terms, 'end'), $today->format('Y-m-d')];
-        $worthwhile = fn (CarbonImmutable $day) => $day->isSameDay($today) || $this->isSchoolDay($day) || in_array($day->format('Y-m-d'), array_column($this->events, 'date'), true);
+        $worthwhile = fn (CarbonImmutable $day) => $day->isSameDay($today) || $this->isSchoolDay($day) || $hasSomething($day);
         $search = function (int $step) use ($day, $dates, $worthwhile) {
             for ($other = $day->addDays($step); $other->format('Y-m-d') >= min($dates) && $other->format('Y-m-d') <= max($dates); $other = $other->addDays($step)) {
                 if ($worthwhile($other)) {
