@@ -40,6 +40,20 @@
         line-height: 1.25;
     }
 
+    .reader-screen[data-picture] {
+        position: relative;
+        justify-content: space-between;
+        padding-top: 0;
+    }
+
+    .reader-picture {
+        width: calc(480 * var(--u));
+        max-width: none;
+        height: calc(720 * var(--u));
+        margin-inline: calc(-24 * var(--u));
+        mix-blend-mode: multiply;
+    }
+
     .reader-heading {
         font-size: calc(32 * var(--u));
         font-weight: 700;

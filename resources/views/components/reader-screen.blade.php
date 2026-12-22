@@ -1,7 +1,13 @@
 @props(['screen'])
 {{-- Draws what App\School\ScreenBuilder returns, the way the lock screen reader does. --}}
 <div {{ $attributes->class('reader') }}>
-    <div class="reader-screen">
+    @php($picture = app(App\School\ScreenImage::class)->png($screen))
+    <div class="reader-screen" @if ($picture) data-picture @endif>
+        @if ($picture)
+            <img src="data:image/png;base64,{{ base64_encode($picture) }}" alt="" width="480" height="720" class="reader-picture">
+        @endif
+        {{-- Behind a picture, the words are still here for screen readers. --}}
+        <div @class(['sr-only' => $picture, 'contents' => ! $picture])>
         <p class="reader-heading">{{ $screen['heading'] }}</p>
         <p>{{ $screen['subheading'] }}</p>
 
@@ -48,6 +54,7 @@
             @if ($screen['message'] ?? null)
                 <p class="reader-rule pt-[calc(16*var(--u))]">{{ $screen['message'] }}</p>
             @endif
+        </div>
         </div>
 
         <div class="reader-rule reader-small flex justify-between pt-[calc(12*var(--u))]">

@@ -49,7 +49,7 @@ it('follows the school day', function (string $time, string $mode, string $headi
     'first buses' => ['2026-10-05 08:20', 'buses', 'To Holborn'],
     'last minute of the first buses' => ['2026-10-05 08:58:59', 'buses', 'To Holborn'],
     'way back' => ['2026-10-05 09:00', 'buses', 'To Angel'],
-    'daytime' => ['2026-10-05 09:30', 'week', 'Week of 5 Oct'],
+    'daytime' => ['2026-10-05 09:30', 'week', 'Week of 5 October'],
     'afternoon' => ['2026-10-05 14:30', 'buses', 'To Holborn'],
     'home time' => ['2026-10-05 15:15', 'buses', 'To Angel'],
     'evening' => ['2026-10-05 16:00', 'day', 'Tomorrow'],
@@ -189,4 +189,24 @@ it('explains itself before it is set up', function () {
     app(SchoolStore::class)->saveSettings(schoolSettings(['terms' => []]));
 
     screenAt('2026-10-05 08:30')->assertOk()->assertJsonPath('heading', 'Not set up yet');
+});
+
+it('sends the school screens as a picture and leaves the buses to the reader', function () {
+    $image = screenAt('2026-10-05 10:00')->assertJsonPath('mode', 'week')->json('image');
+    $size = getimagesizefromstring(base64_decode($image));
+
+    expect([$size[0], $size[1], $size['mime'], $size['bits']])->toBe([480, 720, 'image/png', 8]);
+    screenAt('2026-10-05 08:30')->assertJsonPath('mode', 'buses')->assertJsonPath('image', null);
+});
+
+it('says which email the week came from', function () {
+    $store = app(SchoolStore::class);
+    $week = extraction(['week_commencing' => '2026-10-05', 'book' => ['text' => 'A made-up book', 'detail' => null, 'quote' => null]]);
+
+    $store->publish($week, 'pasted by hand');
+    screenAt('2026-10-05 10:00')->assertJsonPath('source', null);
+
+    $store->saveEmail(['id' => 'x', 'received_at' => now()->getTimestamp(), 'sent_at' => CarbonImmutable::parse('2026-10-02 16:00')->getTimestamp()]);
+    $store->publish($week, 'x');
+    screenAt('2026-10-05 10:00')->assertJsonPath('source', 'Email of Fri 2 Oct');
 });

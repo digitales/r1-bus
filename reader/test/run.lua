@@ -126,6 +126,37 @@ test('the week shows dates, topics and the footer, and copes with nulls', functi
   for _, want in ipairs({ 'School finishes 13:45', 'In the blue bag', 'FOCUS BOOK', 'A made-up book', 'Next buses 14:30' }) do has(t, want) end
 end)
 
+local function pictures(h)
+  local n = 0
+  for _, d in ipairs(h.drawn) do if d[1] == 'image' then n = n + 1; same(d[2].bytes, 'bytes of UE5H') end end
+  return n
+end
+local WEEK = { mode = 'week', heading = 'Week of 5 October', buses = {}, footer = 'Next buses 14:30', image = 'UE5H' }
+
+test('a picture from the site takes the place of the text, above the footer', function()
+  local h = start(LOCK, WEEK)
+  local t = h.draw(); h.draw()
+  same(pictures(h), 1); same(h.decoded, 1)
+  has(t, 'Next buses 14:30'); has(t, 'Updated 08:21'); lacks(t, 'Week of')
+end)
+
+test('a picture that cannot be shown falls back to text', function()
+  local h = start(LOCK, WEEK, { bad_image = true })
+  has(h.draw(), 'Week of 5 October'); same(pictures(h), 0)
+end)
+
+test('offline is said below the picture, and in text in the app', function()
+  local h = start(LOCK, nil, { files = cached(WEEK), reply = false })
+  has(h.draw(), 'Offline'); same(pictures(h), 1)
+  h = start(APP, nil, { files = cached(WEEK), reply = false })
+  has(h.draw(), 'Offline'); same(pictures(h), 0)
+end)
+
+test('an old picture is not shown on another day', function()
+  local h = start(LOCK, nil, { files = cached(WEEK), reply = false, now = NOW + 86400 })
+  has(h.draw(), 'No connection'); same(pictures(h), 0)
+end)
+
 test('nothing is drawn off the screen, however long the text', function()
   local rows, topics = {}, {}
   for i = 1, 12 do rows[i] = { label = 'Wed 7', text = ('long words here '):rep(12), detail = ('more '):rep(40), style = 'alert' } end

@@ -207,6 +207,28 @@ local function draw_topics(g, F, topics, y, bottom)
   return y
 end
 
+-- The site sends the school screens as a picture, because text here is black only and stops at
+-- 30 pixels. Returns false when it cannot be shown, and the text layout is drawn instead.
+local shown, shown_from
+
+local function draw_picture(ctx, g, data)
+  if data ~= shown_from then
+    if shown then pcall(function() shown:release() end) end
+    shown, shown_from = nil, data
+    local ok, image = pcall(function() return ctx.image:decode(ctx.base64:decode(data), { max_w = W, max_h = H }) end)
+    shown = ok and image or nil
+  end
+  if not shown then return false end
+  local ok, drawn, why = pcall(function() return g:image(shown, 0, 0) end)
+  return ok and not (drawn == nil and why ~= nil)
+end
+
+local function draw_footer(g, F, screen, problem, foot)
+  rule(g, foot)
+  g:text(X, foot + 14, problem and 'Offline, trying again' or str(screen.footer) or '', { font = F.small })
+  g:text(W - X, foot + 14, 'Updated ' .. (str(screen.updated) or ''), { font = F.small, align = 'right' })
+end
+
 -- a notice that fills the screen
 function M.notice(ctx, g, title, text)
   local F = ctx.fonts
@@ -234,6 +256,12 @@ function M.draw(ctx, g, cache, problem, bottom)
   end
 
   g:clear(0)
+  -- In the app the buttons take the footer's place, so a failed refresh is only told in text.
+  local in_app = bottom < H
+  if str(screen.image) and not (in_app and problem) and draw_picture(ctx, g, screen.image) then
+    if not in_app then draw_footer(g, F, screen, problem, bottom - 52) end
+    return
+  end
   g:text(X, 28, str(screen.heading) or '', { font = F.large, bold = true })
   if str(screen.subheading) then g:text(X, 68, screen.subheading, { font = F.medium }) end
   local y, foot = 110, bottom - 52
@@ -253,9 +281,7 @@ function M.draw(ctx, g, cache, problem, bottom)
     para(g, F.medium, X, y + 16, message, W - 2 * X, 4)
   end
 
-  rule(g, foot)
-  g:text(X, foot + 14, problem and 'Offline, trying again' or str(screen.footer) or '', { font = F.small })
-  g:text(W - X, foot + 14, 'Updated ' .. (str(screen.updated) or ''), { font = F.small, align = 'right' })
+  draw_footer(g, F, screen, problem, foot)
 end
 
 return M
