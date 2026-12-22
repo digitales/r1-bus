@@ -85,40 +85,7 @@
             </div>
         </x-section>
 
-        <x-section title="Bus times" hint="When to show buses on a school day. The rest of the day shows the school week.">
-            @if ($form['stops'])
-                <x-slot:actions><x-button icon="plus" wire:click="addRow('periods')">Add times</x-button></x-slot:actions>
-            @endif
-            <div class="divide-y divide-neutral-950/5">
-                @forelse ($form['periods'] as $index => $period)
-                    <div wire:key="period-{{ $index }}" class="flex items-start gap-3 py-4 first:pt-0">
-                        <div class="grid min-w-0 flex-1 grid-cols-2 items-start gap-x-4 gap-y-3 md:grid-cols-[--spacing(34)_--spacing(34)_1fr_auto]">
-                            <x-field label="From" model="form.periods.{{ $index }}.start" type="time" />
-                            <x-field label="Until" model="form.periods.{{ $index }}.end" type="time" />
-                            <div class="min-w-0 max-md:col-span-2">
-                                <label for="period-stop-{{ $index }}" class="text-base/6 font-medium sm:text-sm/6">Show</label>
-                                <div class="mt-1">
-                                    <x-select id="period-stop-{{ $index }}" name="period-stop-{{ $index }}" wire:model="form.periods.{{ $index }}.stop">
-                                        <option value="">Pick a stop</option>
-                                        @foreach ($form['stops'] as $stop)
-                                            <option value="{{ $stop['key'] }}">{{ $stop['heading'] ?: 'No title' }}, from {{ $stop['name'] }}</option>
-                                        @endforeach
-                                    </x-select>
-                                </div>
-                                <x-error for="form.periods.{{ $index }}.stop" />
-                            </div>
-                            <label class="flex items-center gap-2 text-base/6 max-md:col-span-2 sm:text-sm/6 md:mt-8.5">
-                                <input type="checkbox" name="period-follows-{{ $index }}" wire:model="form.periods.{{ $index }}.follows_finish" class="size-5 accent-neutral-950 sm:size-4">
-                                Moves with an early finish
-                            </label>
-                        </div>
-                        <x-remove label="Remove these times" wire:click="removeRow('periods', {{ $index }})" class="mt-7" />
-                    </div>
-                @empty
-                    <p class="text-base/6 text-neutral-600 sm:text-sm/6">{{ $form['stops'] ? 'None yet.' : 'Add a stop first.' }}</p>
-                @endforelse
-            </div>
-        </x-section>
+        @include('livewire.partials.day-timeline')
 
         <x-section title="Who can send school emails" hint="One address or domain per line. Emails from anyone else are kept for you to look at, but the AI does not read them.">
             <textarea name="allowed-senders" wire:model="form.allowed_senders" rows="4" spellcheck="false" placeholder="school.example" aria-label="Allowed senders" class="control max-w-xl"></textarea>

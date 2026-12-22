@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\School\DayPlan;
 use App\School\SchoolCalendar;
 use App\School\SchoolStore;
 use App\School\ScreenBuilder;
@@ -59,7 +60,7 @@ class ReaderTimeline extends Component
             'live' => $this->isNow(),
             'screen' => $screen,
             'buses' => $buses,
-            'moments' => $calendar?->isSchoolDay($day) ? $this->moments($calendar->periods($day), $settings->stops) : [],
+            'moments' => $calendar?->isSchoolDay($day) ? $this->moments($calendar->plan($day), $day, $settings->stops) : [],
             'nextSchoolDay' => $calendar?->nextSchoolDay($day->addDay()),
         ]);
     }
@@ -88,23 +89,17 @@ class ReaderTimeline extends Component
      *
      * @return list<array{time: string, label: string}>
      */
-    private function moments(array $periods, array $stops): array
+    private function moments(DayPlan $plan, CarbonImmutable $day, array $stops): array
     {
-        if ($periods === []) {
+        $first = $plan->nextChange($day->subSecond());
+
+        if ($first === null) {
             return [];
         }
 
-        $moments = [['time' => '07:00', 'label' => 'What today needs']];
-
-        foreach ($periods as $index => $period) {
-            $moments[] = ['time' => $period['start']->format('H:i'), 'label' => $stops[$period['stop']]['heading']];
-            $next = $periods[$index + 1] ?? null;
-
-            if ($next === null || $period['end']->lt($next['start'])) {
-                $moments[] = ['time' => $period['end']->format('H:i'), 'label' => $next === null ? 'What is next' : 'School week'];
-            }
-        }
-
-        return array_values(array_filter($moments, fn (array $moment, int $index) => $index > 0 || $periods[0]['start']->format('H:i') > '07:00', ARRAY_FILTER_USE_BOTH));
+        return array_map(fn (array $segment) => [
+            'time' => $segment['start']->format('H:i'),
+            'label' => $stops[$segment['stop']]['heading'] ?? $segment['view']->label(),
+        ], $plan->segments(min($day->setTime(7, 0), $first), $day->addDay()));
     }
 }
