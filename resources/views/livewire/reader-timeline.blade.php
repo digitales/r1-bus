@@ -2,7 +2,7 @@
     <div class="min-w-0 flex-1 basis-80 space-y-8">
         <div>
             <h2 class="text-lg/7 font-semibold sm:text-base/6">{{ $live ? 'Now, ' : '' }}{{ $at->format('l j F Y, H:i') }}</h2>
-            <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Uses your saved settings, layout and approved school emails. Nothing you do here changes the X4 Pro.</p>
+            <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Uses your saved settings, layout and approved school emails. Nothing you do here changes the X4 Pro. The morning weather is <a href="https://www.met.no/en" class="underline">MET Norway’s</a> forecast for the day’s first bus stop.</p>
         </div>
 
         <x-moment-picker :at="$at" :live="$live">

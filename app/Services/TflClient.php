@@ -73,6 +73,20 @@ final class TflClient
     }
 
     /**
+     * @return array{latitude: float, longitude: float}
+     */
+    public function place(string $naptanId): array
+    {
+        $body = $this->extra('/StopPoint/'.rawurlencode($naptanId));
+
+        if (! is_numeric($body['lat'] ?? null) || ! is_numeric($body['lon'] ?? null)) {
+            throw new TflUnavailable('TfL did not say where the stop is.');
+        }
+
+        return ['latitude' => (float) $body['lat'], 'longitude' => (float) $body['lon']];
+    }
+
+    /**
      * Each line with its statuses. TfL leaves out a line it does not know, and
      * answers 404 if it knows none of them.
      *

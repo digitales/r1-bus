@@ -10,6 +10,7 @@ use App\Services\BusWarnings;
 use App\Trains\DeparturesService;
 use App\Trains\Train;
 use App\Trains\TrainStore;
+use App\Weather\MorningWeather;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -23,7 +24,7 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
-    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private BusWarnings $warnings, private ReminderStore $reminders) {}
+    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private BusWarnings $warnings, private ReminderStore $reminders, private MorningWeather $weather) {}
 
     public function at(CarbonInterface $now): array
     {
@@ -58,7 +59,7 @@ final class ScreenBuilder
         return match ($view) {
             ReaderView::Buses => $this->buses($now, $settings->stops[$block['stop']], $refresh),
             ReaderView::Trains => $this->trains($now, $block['journey'], $refresh),
-            ReaderView::Today => $this->day($now, $today, 'Today', $this->travelFooter($plan, $now), $refresh),
+            ReaderView::Today => $this->day($now, $today, 'Today', $this->travelFooter($plan, $now), $refresh, $this->weather->row($now, $plan, $settings->stops)),
             ReaderView::Week => $this->week($now, $settings, $this->travelFooter($plan, $now), $refresh),
         };
     }
@@ -312,14 +313,24 @@ final class ScreenBuilder
         ];
     }
 
-    private function day(CarbonImmutable $now, CarbonImmutable $day, string $heading, ?string $footer, int $refresh): array
+    private function day(CarbonImmutable $now, CarbonImmutable $day, string $heading, ?string $footer, int $refresh, ?array $weather = null): array
     {
-        $rows = $this->needs($day, new SchoolCalendar($this->store->settings(), $this->store->events()), false);
+        $needs = $this->needs($day, new SchoolCalendar($this->store->settings(), $this->store->events()), false);
+        // Straight after an early finish or closure, so a full screen leaves something else out.
+        $alerts = array_filter($needs, fn (array $row) => $row['style'] === 'alert');
+        $nothing = $needs === [] ? 'Nothing extra to bring or remember.' : null;
+
+        if ($weather !== null && $weather['style'] === 'plain') {
+            $weather['detail'] = $nothing;
+        }
+
+        $rows = $weather === null ? $needs : [...$alerts, $weather, ...array_slice($needs, count($alerts))];
 
         return $this->screen($now, 'day', $heading, $day->format('l j F'), [
             'rows' => $rows,
-            'message' => $rows === [] ? 'Nothing extra to bring or remember.' : null,
+            'message' => $weather === null ? $nothing : null,
             'footer' => $footer,
+            'source' => $weather === null ? null : MorningWeather::CREDIT,
         ], $refresh);
     }
 
