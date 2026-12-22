@@ -142,8 +142,8 @@ it('shows the week with today in bold and an early finish picked out', function 
             ['label' => 'Fri 9', 'text' => 'Cake sale', 'detail' => null, 'style' => 'plain'],
         ])
         ->assertJsonPath('topics', [
-            ['label' => 'Focus book', 'text' => 'A made-up book', 'detail' => null],
-            ['label' => 'Maths', 'text' => 'Counting', 'detail' => 'to ten'],
+            ['key' => 'book', 'label' => 'Focus book', 'text' => 'A made-up book', 'detail' => null],
+            ['key' => 'maths', 'label' => 'Maths', 'text' => 'Counting', 'detail' => 'to ten'],
         ])
         ->assertJsonPath('message', null);
 });

@@ -18,8 +18,6 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
-    private const TOPIC_LABELS = ['book' => 'Focus book', 'phonics' => 'Phonics', 'maths' => 'Maths'];
-
     public function __construct(private SchoolStore $store, private ArrivalsService $arrivals) {}
 
     public function at(CarbonInterface $now): array
@@ -101,16 +99,19 @@ final class ScreenBuilder
 
         $topics = [];
 
-        foreach (self::TOPIC_LABELS as $key => $label) {
+        $modules = $this->store->layout()->shown();
+
+        foreach (array_column($modules, 'id') as $key) {
             if (isset($week[$key])) {
-                $topics[] = ['label' => $label, 'text' => $week[$key]['text'], 'detail' => $week[$key]['detail']];
+                $topics[] = ['key' => $key, 'label' => ScreenLayout::MODULES[$key], 'text' => $week[$key]['text'], 'detail' => $week[$key]['detail']];
             }
         }
 
         return $this->screen($now, 'week', 'Week of '.$monday->format('j F'), $settings->class, [
             'rows' => $rows,
             'topics' => $topics,
-            'message' => $week === null ? 'No school email for this week yet.' : null,
+            'modules' => $modules,
+            'message' => $week === null && count($modules) > 1 ? 'No school email for this week yet.' : null,
             'footer' => 'Next buses '.$nextBuses->format('H:i'),
             'source' => $topics === [] || empty($week['email_date']) ? null : 'Email of '.CarbonImmutable::createFromTimestamp($week['email_date'], config('bus.timezone'))->format('D j M'),
         ], $this->sleepUntil($now, $nextBuses));
@@ -211,6 +212,7 @@ final class ScreenBuilder
             'buses' => [],
             'rows' => [],
             'topics' => [],
+            'modules' => [],
             'message' => null,
             'footer' => null,
             'source' => null,

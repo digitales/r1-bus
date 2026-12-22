@@ -1,6 +1,6 @@
 <div class="space-y-12">
     <form wire:submit="save" class="space-y-12">
-        <x-section title="School" class="border-t-0 pt-0">
+        <x-section title="School">
             <div class="grid max-w-xl items-start gap-6 sm:grid-cols-2">
                 <x-field label="Class" model="form.class" hint="Shown above the week." />
                 <x-field label="Normal finish time" model="form.normal_finish" type="time" />

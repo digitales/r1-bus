@@ -27,11 +27,25 @@ final class ScreenImage
 
     private const TEXT_X = 112;
 
+    /** Height of the line between two parts, with the space around it. */
+    private const RULE = 28;
+
+    /** Kept for the dates while the topics are sized. */
+    private const DATES_ROOM = 170;
+
+    /** Largest text across the page, largest at half width, lines of detail. The first that fits is used. */
+    private const LEVELS = [[46, 27, 3], [36, 27, 2], [28, 25, 1], [24, 25, 0]];
+
     private GdImage $image;
 
     private int $black;
 
     private int $white;
+
+    private bool $measuring = false;
+
+    /** @var array<string, int> */
+    private array $widths = [];
 
     /**
      * @param  array<string, mixed>  $screen  what ScreenBuilder returns
@@ -44,7 +58,7 @@ final class ScreenImage
         }
 
         // Drawing takes a moment, and most requests ask for the picture they had before.
-        $drawn = Arr::only($screen, ['mode', 'heading', 'subheading', 'rows', 'topics', 'message', 'source']);
+        $drawn = Arr::only($screen, ['mode', 'heading', 'subheading', 'rows', 'topics', 'modules', 'message', 'source']);
         $key = 'screen-image:'.md5(serialize($drawn).filemtime(__FILE__));
 
         return base64_decode(Cache::remember($key, now()->addDay(), fn () => base64_encode($this->draw($drawn))));
@@ -63,14 +77,12 @@ final class ScreenImage
             $this->paragraph(self::MARGIN, $y + 8, $screen['subheading'], 34, true, self::RIGHT - self::MARGIN, 4);
         }
 
-        $y = $this->topics($screen['topics'] ?? [], $y);
-
         if ($screen['message'] ?? null) {
             $y = $this->paragraph(self::MARGIN, $y, $screen['message'], 22, false, self::RIGHT - self::MARGIN, 3) + 14;
         }
 
         $source = $screen['source'] ?? null;
-        $this->dates(($screen['topics'] ?? []) === [] && ($screen['message'] ?? null) === null ? 'To remember' : 'Dates', $screen['rows'] ?? [], $y, self::HEIGHT - ($source ? 30 : 6));
+        $this->modules($screen, $y, self::HEIGHT - ($source ? 30 : 6));
 
         if ($source) {
             $this->textRight(self::RIGHT, self::HEIGHT - 24, $source, 16);
@@ -97,32 +109,87 @@ final class ScreenImage
         return self::HEADER + 18;
     }
 
-    /**
-     * The first topic across the page when there are one or three of them, the
-     * others side by side.
-     *
-     * @param  list<array{label: string, text: string, detail?: ?string}>  $topics
-     */
-    private function topics(array $topics, int $y): int
+    private function modules(array $screen, int $y, int $bottom): void
     {
-        if (count($topics) % 2 === 1) {
-            $y = $this->topic(array_shift($topics), self::MARGIN, $y, self::RIGHT - self::MARGIN, 46, 32, 2);
-            $y = $this->rule($y);
+        $topics = array_column($screen['topics'] ?? [], null, 'key');
+        $dates = $screen['rows'] ?? [];
+        $bands = $this->bands($screen['modules'] ?? ScreenLayout::from(null)->shown(), $topics, $dates !== []);
+        $words = array_filter($bands, fn (array $band) => $band !== [ScreenLayout::DATES]);
+        $level = 0;
+
+        $height = function (array $bands) use ($topics, &$level) {
+            $this->measuring = true;
+            $total = array_sum(array_map(fn (array $band) => $this->topics($band, $topics, 0, $level) + self::RULE, $bands));
+            $this->measuring = false;
+
+            return $total;
+        };
+
+        while ($level < count(self::LEVELS) - 1 && $height($words) > $bottom - $y - ($dates === [] ? 0 : self::DATES_ROOM)) {
+            $level++;
         }
 
-        foreach (array_chunk($topics, 2) as $pair) {
-            $middle = intdiv(self::WIDTH, 2);
-            $left = $this->topic($pair[0], self::MARGIN, $y, $middle - self::MARGIN - 14, 27, 22, 1);
-            $right = $this->topic($pair[1], $middle + 16, $y, self::RIGHT - $middle - 16, 27, 22, 1);
-            $bottom = max($left, $right);
-            $this->box($middle, $y, 2, $bottom - $y);
-            $y = $this->rule($bottom);
-        }
+        foreach ($bands as $index => $band) {
+            if ($index > 0) {
+                $y = $this->rule($y);
+            }
 
-        return $y;
+            $y = $band === [ScreenLayout::DATES]
+                ? $this->dates($topics === [] && ($screen['message'] ?? null) === null ? 'To remember' : 'Dates', $dates, $y, $bottom - $height(array_slice($bands, $index + 1)))
+                : $this->topics($band, $topics, $y, $level);
+        }
     }
 
-    private function topic(array $topic, int $x, int $y, int $room, int $largest, int $smallest, int $lines): int
+    /**
+     * What goes on each line: two half-width topics, or one of anything. A half
+     * with no neighbour gets the whole width.
+     *
+     * @return list<list<string>>
+     */
+    private function bands(array $modules, array $topics, bool $dates): array
+    {
+        $bands = [];
+        $open = false;
+
+        foreach ($modules as $module) {
+            if (! isset($topics[$module['id']]) && ! ($dates && $module['id'] === ScreenLayout::DATES)) {
+                continue;
+            }
+
+            if ($open && $module['half']) {
+                $bands[array_key_last($bands)][] = $module['id'];
+                $open = false;
+            } else {
+                $bands[] = [$module['id']];
+                $open = $module['half'];
+            }
+        }
+
+        return $bands;
+    }
+
+    /**
+     * @param  list<string>  $band  one topic, or two side by side
+     */
+    private function topics(array $band, array $topics, int $y, int $level): int
+    {
+        [$wide, $narrow, $details] = self::LEVELS[$level];
+
+        if (count($band) === 1) {
+            return $this->topic($topics[$band[0]], self::MARGIN, $y, self::RIGHT - self::MARGIN, $wide, (int) ($wide * 0.7), 2, $details);
+        }
+
+        $middle = intdiv(self::WIDTH, 2);
+        $bottom = max(
+            $this->topic($topics[$band[0]], self::MARGIN, $y, $middle - self::MARGIN - 14, $narrow, $narrow - 5, 1, $details),
+            $this->topic($topics[$band[1]], $middle + 16, $y, self::RIGHT - $middle - 16, $narrow, $narrow - 5, 1, $details),
+        );
+        $this->box($middle, $y, 2, $bottom - $y);
+
+        return $bottom;
+    }
+
+    private function topic(array $topic, int $x, int $y, int $room, int $largest, int $smallest, int $lines, int $details): int
     {
         $this->text($x, $y, mb_strtoupper($topic['label']), 15, true);
         $size = $largest;
@@ -134,8 +201,8 @@ final class ScreenImage
 
         $y = $this->paragraph($x, $y + 24, $topic['text'], $size, true, $room, 3);
 
-        if ($topic['detail'] ?? null) {
-            $y = $this->paragraph($x, $y + 2, $topic['detail'], 19, false, $room, 3);
+        if ($details > 0 && ($topic['detail'] ?? null)) {
+            $y = $this->paragraph($x, $y + 2, $topic['detail'], 19, false, $room, $details);
         }
 
         return $y;
@@ -147,12 +214,8 @@ final class ScreenImage
      *
      * @param  list<array{label: string, text: string, detail?: ?string, style: string}>  $rows
      */
-    private function dates(string $title, array $rows, int $y, int $bottom): void
+    private function dates(string $title, array $rows, int $y, int $bottom): int
     {
-        if ($rows === []) {
-            return;
-        }
-
         $this->text(self::MARGIN, $y, mb_strtoupper($title), 15, true);
         $y += 26;
         $room = $bottom - $y;
@@ -177,7 +240,10 @@ final class ScreenImage
 
         if ($left > 0) {
             $this->text(self::TEXT_X, $y + 4, "and {$left} more", 17);
+            $y += 28;
         }
+
+        return $y;
     }
 
     private function rowHeight(array $row): int
@@ -210,11 +276,15 @@ final class ScreenImage
     {
         $this->box(self::MARGIN, $y + 12, self::RIGHT - self::MARGIN, 2);
 
-        return $y + 28;
+        return $y + self::RULE;
     }
 
     private function box(int $x, int $y, int $width, int $height): void
     {
+        if ($this->measuring) {
+            return;
+        }
+
         imagefilledrectangle($this->image, $x, $y, $x + $width - 1, $y + $height - 1, $this->black);
     }
 
@@ -239,6 +309,10 @@ final class ScreenImage
      */
     private function text(int $x, int $y, string $text, int $size, bool $bold = false, ?int $ink = null): void
     {
+        if ($this->measuring) {
+            return;
+        }
+
         imagettftext($this->image, $size * 0.75, 0, $x, $y + (int) round($size * 0.95), -($ink ?? $this->black), $this->font($bold), $this->printable($text));
     }
 
@@ -248,6 +322,11 @@ final class ScreenImage
     }
 
     private function width(string $text, int $size, bool $bold): int
+    {
+        return $this->widths[$size.($bold ? 'b' : 'm').$text] ??= $this->measure($text, $size, $bold);
+    }
+
+    private function measure(string $text, int $size, bool $bold): int
     {
         $box = imagettfbbox($size * 0.75, 0, $this->font($bold), $this->printable($text));
 

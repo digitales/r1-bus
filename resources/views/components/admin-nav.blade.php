@@ -4,6 +4,7 @@
         ['admin', 'Overview', 'home', null],
         ['emails', 'School emails', 'inbox', $waiting ?: null],
         ['reader', 'Lock screen reader', 'book-open', null],
+        ['reader.preview', 'Preview the reader', 'tv', null],
         ['r1.stops', 'Rabbit R1', 'device-phone-mobile', null],
     ];
 @endphp
