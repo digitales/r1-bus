@@ -139,6 +139,8 @@ Set the blocks on the timeline at `/admin/reader`. Each can also say how often t
 
 An approved early finish moves the blocks marked for it by the same amount.
 
+Under the buses there is a warning when TfL reports a problem on a route the stop shows, or has closed the stop. It asks about the routes saved with the stop, or the ones due if the stop shows every route. A box around the warning means the stop is closed or is named as one that may be missed. TfL writes these as free text, so `app/Services/BusWarnings.php` picks out the kind of problem and the road, and leaves the rest to TfL's website. It covers the whole route in both directions, because a problem further back delays the buses too. TfL does not mark ordinary delays on buses: late ones only show in the times. At most two warnings show, each in place of a bus, and they are up to five minutes old.
+
 ### Settings
 
 Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup` shows them all as text for pasting a whole set. They are kept in `school.json` on the private disk, apart from the stops, which the R1 shares and `stops.json` keeps. Pasting adds and changes stops but never removes one. They say where a child will be and when, so do not commit real ones.
