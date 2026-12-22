@@ -19,7 +19,7 @@ use Livewire\Component;
 class DayTimeline extends Component
 {
     /** Hours the timeline covers when no block is outside them. */
-    private const TIMELINE = [7, 18];
+    private const TIMELINE = [7, 20];
 
     /** The blocks are in form.periods. */
     public array $form = [];
