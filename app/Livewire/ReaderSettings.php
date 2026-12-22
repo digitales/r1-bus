@@ -8,6 +8,7 @@ use App\School\DayPlan;
 use App\School\SchoolSettings;
 use App\School\SchoolStore;
 use App\Services\TflClient;
+use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +24,7 @@ class ReaderSettings extends Component
     private const ROWS = [
         'terms' => ['start' => '', 'end' => ''],
         'closed' => ['date' => ''],
-        'periods' => ['start' => '', 'end' => '', 'view' => ReaderView::Buses->value, 'stop' => '', 'follows_finish' => false, 'check_minutes' => ''],
+        'periods' => ['start' => '', 'end' => '', 'view' => ReaderView::Buses->value, 'stop' => '', 'journey' => '', 'follows_finish' => false, 'check_minutes' => ''],
     ];
 
     /** Hours the timeline covers when no block is outside them. */
@@ -216,6 +217,7 @@ class ReaderSettings extends Component
 
         return view('livewire.reader-settings', [
             'timeline' => $this->timeline(),
+            'journeys' => app(TrainStore::class)->journeys(),
             'unsaved' => $this->toSettings($this->form) != $this->toSettings($saved),
         ]);
     }
@@ -230,6 +232,7 @@ class ReaderSettings extends Component
     {
         $day = CarbonImmutable::today();
         $stops = array_column($this->form['stops'], null, 'key');
+        $journeys = app(TrainStore::class)->journeys();
         $minutes = fn (string $time) => (int) $day->diffInMinutes($day->setTimeFromTimeString($time));
         $blocks = [];
         $planned = [];
@@ -245,7 +248,11 @@ class ReaderSettings extends Component
                 'end' => max($end, $start + 15),
                 'time' => ($period['start'] ?: '?').' to '.($period['end'] ?: '?'),
                 'view' => $view,
-                'label' => $view === ReaderView::Buses ? ($stops[$period['stop']]['heading'] ?? 'Pick a stop') : $view->label(),
+                'label' => match ($view) {
+                    ReaderView::Buses => $stops[$period['stop']]['heading'] ?? 'Pick a stop',
+                    ReaderView::Trains => isset($journeys[$period['journey']]) ? $journeys[$period['journey']]->heading() : 'Pick a journey',
+                    default => $view->label(),
+                },
                 'check' => $period['check_minutes'],
                 'problem' => $this->getErrorBag()->has("form.periods.{$index}.*"),
             ];
@@ -339,6 +346,7 @@ class ReaderSettings extends Component
                 'end' => $period['end'],
                 'view' => $period['view'] ?? ReaderView::Buses->value,
                 'stop' => $period['stop'] ?? '',
+                'journey' => $period['journey'] ?? '',
                 'follows_finish' => (bool) ($period['follows_finish'] ?? false),
                 'check_minutes' => (string) ($period['check_minutes'] ?? ''),
             ], $settings['periods']),
@@ -368,6 +376,7 @@ class ReaderSettings extends Component
             'stops' => $stops,
             'periods' => array_map(fn (array $period) => [
                 'stop' => $period['view'] === ReaderView::Buses->value ? $period['stop'] : null,
+                'journey' => $period['view'] === ReaderView::Trains->value ? $period['journey'] : null,
                 'check_minutes' => $period['check_minutes'] === '' ? null : (int) $period['check_minutes'],
             ] + $period, $form['periods']),
             'allowed_senders' => $this->split('/[\s,;]+/', $form['allowed_senders']),

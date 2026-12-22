@@ -4,7 +4,11 @@ namespace App\School;
 
 use App\Enums\ReaderView;
 use App\Exceptions\TflUnavailable;
+use App\Exceptions\TrainsUnavailable;
 use App\Services\ArrivalsService;
+use App\Trains\DeparturesService;
+use App\Trains\Train;
+use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -18,7 +22,7 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
-    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals) {}
+    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures) {}
 
     public function at(CarbonInterface $now): array
     {
@@ -48,26 +52,31 @@ final class ScreenBuilder
             return $this->outOfHours($now, $calendar, $today->addDay(), $change, $longest);
         }
 
-        $refresh = $view === ReaderView::Buses && $longest === null
-            ? config('school.bus_refresh_seconds')
-            : $this->sleepUntil($now, $change, $longest);
+        $refresh = match (true) {
+            $view === ReaderView::Buses && $longest === null => config('school.bus_refresh_seconds'),
+            $view === ReaderView::Trains => $this->sleepUntil($now, $change, $longest ?? config('trains.reader_refresh_seconds')),
+            default => $this->sleepUntil($now, $change, $longest),
+        };
 
         return match ($view) {
             ReaderView::Buses => $this->buses($now, $settings->stops[$block['stop']], $refresh),
-            ReaderView::Today => $this->day($now, $today, 'Today', $this->busesFooter($plan, $now), $refresh),
-            ReaderView::Week => $this->week($now, $settings, $this->busesFooter($plan, $now), $refresh),
+            ReaderView::Trains => $this->trains($now, $block['journey'], $refresh),
+            ReaderView::Today => $this->day($now, $today, 'Today', $this->travelFooter($plan, $now), $refresh),
+            ReaderView::Week => $this->week($now, $settings, $this->travelFooter($plan, $now), $refresh),
         };
     }
 
-    private function busesFooter(DayPlan $plan, CarbonImmutable $now): ?string
+    private function travelFooter(DayPlan $plan, CarbonImmutable $now): ?string
     {
-        $next = $plan->nextBuses($now);
+        $next = $plan->nextTravel($now);
+        $first = $next === $plan->firstTravel() && $plan->viewAt($now) === ReaderView::Today;
 
-        return match (true) {
-            $next === null => null,
-            $next->eq($plan->firstBuses()) && $plan->viewAt($now) === ReaderView::Today => 'First buses '.$next->format('H:i'),
-            default => 'Next buses '.$next->format('H:i'),
-        };
+        return $this->travelStarts($first ? 'First' : 'Next', $next);
+    }
+
+    private function travelStarts(string $which, ?array $block): ?string
+    {
+        return $block === null ? null : $which.' '.strtolower($block['view']->label()).' '.$block['start']->format('H:i');
     }
 
     private function buses(CarbonImmutable $now, array $stop, int $refresh): array
@@ -94,6 +103,52 @@ final class ScreenBuilder
             'message' => $buses === [] ? 'No buses due.' : null,
             'updated' => $this->clock($result['fetched_at']),
             'footer' => $result['stale'] ? 'Old times, TfL is not answering' : null,
+        ], $refresh);
+    }
+
+    private function trains(CarbonImmutable $now, string $id, int $refresh): array
+    {
+        $journey = $this->journeys->journey($id);
+
+        if ($journey === null) {
+            return $this->screen($now, 'trains', 'Trains', '', [
+                'message' => 'This journey was removed. Pick another on the timeline.',
+            ], $refresh);
+        }
+
+        $from = 'From '.$journey->from->name;
+
+        try {
+            $departures = $this->departures->next($journey);
+        } catch (TrainsUnavailable $exception) {
+            return $this->screen($now, 'trains', $journey->heading(), $from, ['message' => $exception->getMessage()], $refresh);
+        }
+
+        $trains = array_map(fn (Train $train) => [
+            'time' => $this->clock($train->scheduledAt),
+            'status' => $train->status() === 'Late' ? 'Expected '.$this->clock($train->expectedAt) : $train->status(),
+            'on_time' => $train->status() === 'On time',
+            'cancelled' => $train->cancelled,
+            'detail' => ucfirst(implode(', ', array_filter([
+                $train->platform === null ? null : 'Platform '.$train->platform,
+                $train->arrivesAt === null ? null : 'arrives '.$this->clock($train->arrivesAt),
+            ]))),
+            'destination' => $train->destination,
+        ], array_slice($departures->trains, 0, config('trains.max_on_reader')));
+
+        return $this->screen($now, 'trains', $journey->heading(), $from, [
+            'trains' => $trains,
+            // The same in words, for a reader that has no picture to show.
+            'rows' => array_map(fn (array $train) => [
+                'label' => $train['time'],
+                'text' => $train['status'],
+                'detail' => $train['detail'] === '' ? null : $train['detail'],
+                'style' => $train['on_time'] ? 'plain' : 'bold',
+            ], $trains),
+            'message' => $trains === [] ? 'No direct trains in the next '.(config('trains.look_ahead_minutes') / 60).' hours.' : null,
+            'updated' => $departures->fetchedAt->format('H:i'),
+            'footer' => $departures->stale ? 'Old times, no answer' : null,
+            'source' => 'Powered by National Rail',
         ], $refresh);
     }
 
@@ -144,9 +199,7 @@ final class ScreenBuilder
         }
 
         if ($next->isSameDay($midnight)) {
-            $buses = $calendar->plan($next)->firstBuses();
-
-            return $this->day($now, $next, 'Tomorrow', $buses === null ? null : 'First buses '.$buses->format('H:i'), $refresh);
+            return $this->day($now, $next, 'Tomorrow', $this->travelStarts('First', $calendar->plan($next)->firstTravel()), $refresh);
         }
 
         return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), refresh: $refresh);
@@ -223,6 +276,7 @@ final class ScreenBuilder
             'heading' => $heading,
             'subheading' => $subheading,
             'buses' => [],
+            'trains' => [],
             'rows' => [],
             'topics' => [],
             'modules' => [],

@@ -44,6 +44,9 @@ final class ScreenImage
 
     private bool $measuring = false;
 
+    /** Height of one train. */
+    private const TRAIN = 98;
+
     /** @var array<string, int> */
     private array $widths = [];
 
@@ -55,6 +58,11 @@ final class ScreenImage
     {
         if (($screen['mode'] ?? null) === 'buses' || ($screen['buses'] ?? []) !== [] || ! function_exists('imagettftext')) {
             return null;
+        }
+
+        // Different almost every time, so there is no use in keeping it.
+        if (($screen['trains'] ?? []) !== []) {
+            return $this->draw($screen);
         }
 
         // Drawing takes a moment, and most requests ask for the picture they had before.
@@ -82,7 +90,14 @@ final class ScreenImage
         }
 
         $source = $screen['source'] ?? null;
-        $this->modules($screen, $y, self::HEIGHT - ($source ? 30 : 6));
+
+        if (($screen['trains'] ?? []) === []) {
+            $this->modules($screen, $y, self::HEIGHT - ($source ? 30 : 6));
+        }
+
+        foreach ($screen['trains'] ?? [] as $index => $train) {
+            $this->train($train, $y + $index * self::TRAIN, $index > 0);
+        }
 
         if ($source) {
             $this->textRight(self::RIGHT, self::HEIGHT - 24, $source, 16);
@@ -107,6 +122,34 @@ final class ScreenImage
         $this->text(self::MARGIN, intdiv(self::HEADER - $size, 2), $this->shorten($heading, $size, true, $room - $asideWidth), $size, true, $this->white);
 
         return self::HEADER + 18;
+    }
+
+    /**
+     * A row of the station board. Anything but on time is white on black.
+     */
+    private function train(array $train, int $y, bool $rule): void
+    {
+        if ($rule) {
+            $this->box(self::MARGIN, $y - 8, self::RIGHT - self::MARGIN, 2);
+        }
+
+        $this->text(self::MARGIN, $y, $train['time'], 42, true);
+
+        if ($train['cancelled']) {
+            $this->box(self::MARGIN - 4, $y + 22, $this->width($train['time'], 42, true) + 8, 4);
+        }
+
+        $width = $this->width($train['status'], 24, true);
+
+        if (! $train['on_time']) {
+            $this->box(self::RIGHT - $width - 20, $y + 3, $width + 20, 38);
+        }
+
+        $this->text(self::RIGHT - $width - ($train['on_time'] ? 0 : 10), $y + 9, $train['status'], 24, true, $train['on_time'] ? null : $this->white);
+
+        $detail = $train['detail'] === '' ? '' : $this->width($train['detail'], 20, false) + 16;
+        $this->textRight(self::RIGHT, $y + 54, $train['detail'], 20);
+        $this->text(self::MARGIN, $y + 54, $this->shorten($train['destination'], 20, false, self::RIGHT - self::MARGIN - (int) $detail), 20);
     }
 
     private function modules(array $screen, int $y, int $bottom): void

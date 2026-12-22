@@ -40,6 +40,13 @@ return [
         'app_key' => env('TFL_APP_KEY'),
     ],
 
+    // The Live Departure Board product on the Rail Data Marketplace. The address
+    // is on the product's Specification tab and changes with its version.
+    'national_rail' => [
+        'base_url' => env('NATIONAL_RAIL_BASE_URL', 'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS'),
+        'key' => env('NATIONAL_RAIL_API_KEY'),
+    ],
+
     'openrouter' => [
         'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
         'key' => env('OPENROUTER_API_KEY'),

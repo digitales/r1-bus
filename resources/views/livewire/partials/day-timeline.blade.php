@@ -70,6 +70,19 @@
                             </div>
                             <x-error for="form.periods.{{ $selected }}.stop" />
                         </div>
+                    @elseif ($open['view'] === ReaderView::Trains->value)
+                        <div>
+                            <label for="block-journey" class="text-base/6 font-medium sm:text-sm/6">Journey</label>
+                            <div class="mt-1">
+                                <x-select id="block-journey" name="block-journey" wire:model.live="form.periods.{{ $selected }}.journey">
+                                    <option value="">{{ $journeys ? 'Pick a journey' : 'Add one under Train times first' }}</option>
+                                    @foreach ($journeys as $id => $journey)
+                                        <option value="{{ $id }}">{{ $journey->from->name }} to {{ $journey->to->name }}</option>
+                                    @endforeach
+                                </x-select>
+                            </div>
+                            <x-error for="form.periods.{{ $selected }}.journey" />
+                        </div>
                     @endif
                     <div class="grid grid-cols-2 items-start gap-4">
                         <x-field label="From" model="form.periods.{{ $selected }}.start" type="time" wire:change="$refresh" />
@@ -79,7 +92,7 @@
                         <label for="block-check" class="text-base/6 font-medium sm:text-sm/6">Check for changes</label>
                         <div class="mt-1">
                             <x-select id="block-check" name="block-check" wire:model.live="form.periods.{{ $selected }}.check_minutes" aria-describedby="block-check-hint">
-                                <option value="">Automatic, {{ $open['view'] === ReaderView::Buses->value ? 'every minute' : ($open['view'] === ReaderView::Tomorrow->value ? 'up to every hour' : 'up to every 30 minutes') }}</option>
+                                <option value="">Automatic, {{ match ($open['view']) { 'buses' => 'every minute', 'trains' => 'up to every 5 minutes', 'tomorrow' => 'up to every hour', default => 'up to every 30 minutes' } }}</option>
                                 @foreach (SchoolSettings::CHECK_MINUTES as $minutes)
                                     <option value="{{ $minutes }}">{{ $minutes === 1 ? 'Every minute' : ($minutes === 60 ? 'Every hour' : "Every {$minutes} minutes") }}</option>
                                 @endforeach

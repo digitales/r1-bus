@@ -8,6 +8,7 @@ namespace App\Enums;
 enum ReaderView: string
 {
     case Buses = 'buses';
+    case Trains = 'trains';
     case Week = 'week';
     case Today = 'today';
     case Tomorrow = 'tomorrow';
@@ -16,9 +17,18 @@ enum ReaderView: string
     {
         return match ($this) {
             self::Buses => 'Buses',
+            self::Trains => 'Trains',
             self::Week => 'School week',
             self::Today => 'What today needs',
             self::Tomorrow => 'What is next',
         };
+    }
+
+    /**
+     * Whether it is a trip someone makes, which the rest of the day fits around.
+     */
+    public function isTravel(): bool
+    {
+        return $this === self::Buses || $this === self::Trains;
     }
 }

@@ -15,7 +15,7 @@ final readonly class DayPlan
     private array $blocks;
 
     /**
-     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable, view: ReaderView, stop: ?string, moved?: bool}>  $blocks
+     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable, view: ReaderView, stop: ?string, journey?: ?string, moved?: bool}>  $blocks
      */
     public function __construct(array $blocks)
     {
@@ -48,21 +48,24 @@ final readonly class DayPlan
         return array_find($this->changes(), fn (CarbonImmutable $change) => $change->gt($time));
     }
 
-    public function firstBuses(): ?CarbonImmutable
+    /**
+     * The day's first block of buses or trains.
+     */
+    public function firstTravel(): ?array
     {
-        return array_find($this->blocks, fn (array $block) => $block['view'] === ReaderView::Buses)['start'] ?? null;
+        return array_find($this->blocks, fn (array $block) => $block['view']->isTravel());
     }
 
-    public function nextBuses(CarbonImmutable $time): ?CarbonImmutable
+    public function nextTravel(CarbonImmutable $time): ?array
     {
-        return array_find($this->blocks, fn (array $block) => $block['view'] === ReaderView::Buses && $block['start']->gt($time))['start'] ?? null;
+        return array_find($this->blocks, fn (array $block) => $block['view']->isTravel() && $block['start']->gt($time));
     }
 
     /**
      * The time between $from and $to cut up by what shows. The key is the
      * block's, or null where no block is set.
      *
-     * @return list<array{start: CarbonImmutable, end: CarbonImmutable, view: ReaderView, stop: ?string, key: ?int}>
+     * @return list<array{start: CarbonImmutable, end: CarbonImmutable, view: ReaderView, stop: ?string, journey: ?string, key: ?int}>
      */
     public function segments(CarbonImmutable $from, CarbonImmutable $to): array
     {
@@ -79,7 +82,7 @@ final readonly class DayPlan
             if ($last !== null && $segments[$last]['key'] === $key && $segments[$last]['view'] === $view) {
                 $segments[$last]['end'] = $end;
             } else {
-                $segments[] = ['start' => $start, 'end' => $end, 'view' => $view, 'stop' => $this->blocks[$key ?? -1]['stop'] ?? null, 'key' => $key];
+                $segments[] = ['start' => $start, 'end' => $end, 'view' => $view, 'stop' => $this->blocks[$key ?? -1]['stop'] ?? null, 'journey' => $this->blocks[$key ?? -1]['journey'] ?? null, 'key' => $key];
             }
         }
 
@@ -101,17 +104,17 @@ final readonly class DayPlan
     }
 
     /**
-     * Before the first buses the day ahead matters most, between buses the week
-     * does, and after the last ones the next school day.
+     * Before the first trip the day ahead matters most, between trips the week
+     * does, and after the last one the next school day.
      */
     private function fillerAt(CarbonImmutable $time): ReaderView
     {
-        $buses = array_filter($this->blocks, fn (array $block) => $block['view'] === ReaderView::Buses) ?: $this->blocks;
-        $ahead = array_filter($buses, fn (array $block) => $block['start']->gt($time));
+        $trips = array_filter($this->blocks, fn (array $block) => $block['view']->isTravel()) ?: $this->blocks;
+        $ahead = array_filter($trips, fn (array $block) => $block['start']->gt($time));
 
         return match (count($ahead)) {
             0 => ReaderView::Tomorrow,
-            count($buses) => ReaderView::Today,
+            count($trips) => ReaderView::Today,
             default => ReaderView::Week,
         };
     }
