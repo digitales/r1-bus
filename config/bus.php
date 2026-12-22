@@ -20,4 +20,9 @@ return [
 
     'max_arrivals' => 10,
 
+    // Diversions and closed stops change far less often than arrivals.
+    'warnings_cache_seconds' => 300,
+
+    'warnings_stale_minutes' => 60,
+
 ];

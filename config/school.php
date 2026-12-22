@@ -14,8 +14,10 @@ return [
     // Longest email text sent to the model.
     'max_email_characters' => 20000,
 
-    // How many buses the reader shows.
+    // How many buses the reader shows. Each warning takes the place of one.
     'max_buses' => 5,
+
+    'max_bus_warnings' => 2,
 
     // Seconds between the reader's wakes while buses are showing.
     'bus_refresh_seconds' => 60,
