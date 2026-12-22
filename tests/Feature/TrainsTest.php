@@ -33,7 +33,7 @@ function londonTime(string $time): int
 }
 
 beforeEach(function () {
-    config(['services.national_rail.key' => 'secret-key']);
+    config(['services.national_rail' => ['key' => 'secret-key', 'base_url' => 'https://api1.raildata.org.uk/ldbws']]);
     $this->travelTo(CarbonImmutable::parse('2026-10-05 08:00:00', 'Europe/London'));
 });
 
