@@ -51,6 +51,7 @@
                                             <option value="early_finish">Early finish, moves the buses</option>
                                             <option value="closed">School closed</option>
                                         </x-select>
+                                        <x-button wire:click="makeWeekly({{ $index }})">Every week</x-button>
                                         <x-remove label="Remove this date" wire:click="dropRow('events', {{ $index }})" />
                                     </div>
                                     @include('livewire.partials.quote', ['quote' => $event['quote'], 'text' => $email['text']])
@@ -61,13 +62,27 @@
 
                     @if ($form['weekly'])
                         <div>
-                            <h3 class="text-base/6 font-semibold">New weekly reminders</h3>
+                            <h3 class="text-base/6 font-semibold">Weekly reminders</h3>
+                            <p class="mt-1 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Shown on school days. {{ $email['status'] === 'approved' ? 'Changes start today, and past weeks stay as they were.' : 'They keep going until the last day, or until you remove them.' }}</p>
                             <div class="mt-3 space-y-4">
                                 @foreach ($form['weekly'] as $index => $rule)
-                                    <div wire:key="weekly-{{ $index }}">
-                                        <label for="weekly-{{ $index }}" class="text-base/6 font-medium sm:text-sm/6">Every {{ ucfirst($rule['weekday']) }}</label>
-                                        <div class="mt-1 flex items-center gap-2">
-                                            <input id="weekly-{{ $index }}" name="weekly-{{ $index }}" type="text" wire:model="form.weekly.{{ $index }}.title" class="control">
+                                    <div wire:key="weekly-{{ $index }}" class="rounded-lg p-4 ring-1 ring-neutral-950/10">
+                                        <div class="grid grid-cols-2 items-end gap-2">
+                                            <input type="text" name="weekly-title-{{ $index }}" wire:model="form.weekly.{{ $index }}.title" placeholder="What" aria-label="What" @error("form.weekly.{$index}.title") aria-invalid="true" @enderror class="control col-span-2">
+                                            <x-select name="weekly-weekday-{{ $index }}" wire:model="form.weekly.{{ $index }}.weekday" aria-label="Weekday">
+                                                @foreach (\App\School\WeekExtraction::WEEKDAYS as $weekday)
+                                                    <option value="{{ $weekday }}">{{ ucfirst($weekday) }}</option>
+                                                @endforeach
+                                            </x-select>
+                                            <input type="time" name="weekly-time-{{ $index }}" wire:model="form.weekly.{{ $index }}.time" aria-label="Time" @error("form.weekly.{$index}.time") aria-invalid="true" @enderror class="control">
+                                            <input type="text" name="weekly-detail-{{ $index }}" wire:model="form.weekly.{{ $index }}.detail" placeholder="More detail" aria-label="Detail" class="control col-span-2">
+                                            <label class="col-span-2 text-base/6 sm:text-sm/6">
+                                                Last day (optional)
+                                                <input type="date" name="weekly-last-day-{{ $index }}" wire:model="form.weekly.{{ $index }}.last_day" @error("form.weekly.{$index}.last_day") aria-invalid="true" @enderror class="control mt-1">
+                                            </label>
+                                        </div>
+                                        <div class="mt-2 flex items-center justify-between gap-2">
+                                            <x-button wire:click="makeOnce({{ $index }})">Just one day</x-button>
                                             <x-remove label="Remove this reminder" wire:click="dropRow('weekly', {{ $index }})" />
                                         </div>
                                         @include('livewire.partials.quote', ['quote' => $rule['quote'], 'text' => $email['text']])
@@ -183,7 +198,7 @@
                     @foreach ($weekly as $rule)
                         <div class="flex items-center gap-4 py-1.5" wire:key="live-{{ $rule['id'] }}">
                             <dt class="w-32 shrink-0 font-medium">Every {{ ucfirst($rule['weekday']) }}</dt>
-                            <dd class="min-w-0 flex-1 text-neutral-600">{{ $rule['title'] }}</dd>
+                            <dd class="min-w-0 flex-1 text-neutral-600">{{ $rule['title'] }}{{ isset($rule['time']) ? ' '.$rule['time'] : '' }}{{ isset($rule['last_day']) ? ', until '.\Carbon\CarbonImmutable::parse($rule['last_day'])->format('D j M') : '' }}</dd>
                             <dd><x-remove label="Remove {{ $rule['title'] }}" wire:click="removeWeekly('{{ $rule['id'] }}')" /></dd>
                         </div>
                     @endforeach

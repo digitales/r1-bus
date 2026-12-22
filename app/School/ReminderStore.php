@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  * the school's, so approving or replacing an email never touches them and the
  * model that reads the emails never sees them.
  *
- * @phpstan-type Reminder array{id: string, title: string, time: ?string, date: ?string, weekday: ?string, school_days: bool, from?: string, until?: string}
+ * @phpstan-type Reminder array{id: string, title: string, time: ?string, date: ?string, weekday: ?string, school_days: bool, last_day?: ?string, from?: string, until?: string}
  */
 final class ReminderStore
 {
@@ -33,7 +33,7 @@ final class ReminderStore
     {
         $today = $this->today();
         $current = array_filter($this->all(), fn (array $reminder) => $reminder['date'] === null
-            ? ! isset($reminder['until'])
+            ? ! isset($reminder['until']) && $today <= ($reminder['last_day'] ?? $today)
             : $reminder['date'] >= $today);
         usort($current, fn (array $a, array $b) => $this->order($a) <=> $this->order($b));
 
@@ -61,6 +61,7 @@ final class ReminderStore
                 && ($schoolDay || ! $reminder['school_days'])
                 && $date >= $reminder['from']
                 && (! isset($reminder['until']) || $date < $reminder['until'])
+                && $date <= ($reminder['last_day'] ?? $date)
             : $reminder['date'] === $date);
         usort($found, fn (array $a, array $b) => $a['time'] <=> $b['time']);
 
@@ -68,10 +69,11 @@ final class ReminderStore
     }
 
     /**
-     * Exactly one of $date and $weekday is given. With an id, this replaces that
+     * Exactly one of $date and $weekday is given. A weekly one can have a last day.
+     * With an id, this replaces that
      * reminder from today on.
      */
-    public function save(string $title, ?string $time, ?string $date, ?string $weekday, bool $schoolDays, ?string $id = null): void
+    public function save(string $title, ?string $time, ?string $date, ?string $weekday, bool $schoolDays, ?string $id = null, ?string $lastDay = null): void
     {
         $added = [
             'id' => Str::lower(Str::random(12)),
@@ -81,7 +83,7 @@ final class ReminderStore
             'weekday' => $weekday,
             // There is no school at the weekend, so there it would never show.
             'school_days' => $schoolDays && in_array($weekday, WeekExtraction::WEEKDAYS, true),
-        ] + ($weekday === null ? [] : ['from' => $this->today()]);
+        ] + ($weekday === null ? [] : ['from' => $this->today(), 'last_day' => $lastDay]);
 
         $this->json->write(fn (array $data) => ['reminders' => [...$this->without($data['reminders'] ?? [], $id), $added]] + $data);
     }
