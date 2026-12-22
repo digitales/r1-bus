@@ -3,15 +3,18 @@
 use App\Data\Stop;
 use App\Enums\Direction;
 use App\Enums\Slot;
+use App\School\SchoolStore;
 use App\Services\BusStore;
 use App\Services\DeviceToken;
 use App\Services\StopList;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -90,4 +93,40 @@ function schoolSettings(array $overrides = []): array
         ],
         'allowed_senders' => ['school.test', 'me@home.test'],
     ];
+}
+
+/**
+ * A National Rail departure board with only the fields the app reads.
+ */
+function trainBoard(array $services): array
+{
+    return ['generatedAt' => now()->toIso8601String(), 'locationName' => 'London Kings Cross', 'crs' => 'KGX', 'trainServices' => $services];
+}
+
+/**
+ * @param  array{0: string, 1: string}  $arrives  scheduled and expected at Cambridge
+ */
+function trainService(string $scheduled, string $expected, array $overrides = [], array $arrives = ['09:00', 'On time']): array
+{
+    return $overrides + [
+        'std' => $scheduled,
+        'etd' => $expected,
+        'platform' => '4',
+        'isCancelled' => false,
+        'destination' => [['locationName' => 'Ely', 'crs' => 'ELY']],
+        'subsequentCallingPoints' => [['callingPoint' => [
+            ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => $arrives[0], 'et' => $arrives[1]],
+            ['locationName' => 'Ely', 'crs' => 'ELY', 'st' => '09:20', 'et' => 'On time'],
+        ]]],
+    ];
+}
+
+/**
+ * What the X4 Pro is told to show at this time in London.
+ */
+function screenAt(string $time): TestResponse
+{
+    test()->travelTo(CarbonImmutable::parse($time, 'Europe/London'));
+
+    return test()->withToken(app(SchoolStore::class)->readerToken())->getJson('/api/reader/screen');
 }

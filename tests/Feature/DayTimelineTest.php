@@ -25,7 +25,7 @@ it('saves the blocks and leaves the other settings alone', function () {
     // The form always writes these, which are optional in the JSON.
     $expected = schoolSettings(['note' => 'kept']);
     $expected['periods'][0]['end'] = '08:55';
-    $expected['periods'] = array_map(fn (array $period) => $period + ['follows_finish' => false, 'view' => 'buses', 'check_minutes' => null], $expected['periods']);
+    $expected['periods'] = array_map(fn (array $period) => $period + ['follows_finish' => false, 'view' => 'buses', 'check_minutes' => null, 'journey' => null], $expected['periods']);
 
     expect($store->rawSettings())->toEqual($expected);
 });
@@ -50,7 +50,7 @@ it('adds a block to an empty timeline, with a stop when there is one', function 
     Livewire::test(DayTimeline::class)->call('addBlock', '08:20', '09:00')->call('save')->assertHasNoErrors();
 
     expect(app(SchoolStore::class)->settings()->periods)->toBe([
-        ['start' => '08:20', 'end' => '09:00', 'view' => ReaderView::Buses, 'stop' => 'angel-station', 'follows_finish' => false, 'check_minutes' => null],
+        ['start' => '08:20', 'end' => '09:00', 'view' => ReaderView::Buses, 'stop' => 'angel-station', 'journey' => null, 'follows_finish' => false, 'check_minutes' => null],
     ]);
 });
 
@@ -75,7 +75,7 @@ it('saves what a block shows and how often the reader checks', function () {
         ->assertSee('every 20 min');
 
     expect(app(SchoolStore::class)->settings()->periods[2])->toBe([
-        'start' => '12:00', 'end' => '13:00', 'view' => ReaderView::Today, 'stop' => null, 'follows_finish' => false, 'check_minutes' => 20,
+        'start' => '12:00', 'end' => '13:00', 'view' => ReaderView::Today, 'stop' => null, 'journey' => null, 'follows_finish' => false, 'check_minutes' => 20,
     ]);
 });
 

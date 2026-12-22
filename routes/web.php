@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::view('/admin/emails', 'emails')->name('emails');
     Route::view('/admin/school', 'school')->name('school');
     Route::view('/admin/buses', 'bus-stops')->name('buses');
+    Route::view('/admin/trains', 'trains')->name('trains');
     Route::view('/admin/reader', 'reader')->name('reader');
     Route::view('/admin/reader/layout', 'reader-layout')->name('reader.layout');
     Route::view('/admin/reader/setup', 'reader-setup')->name('reader.setup');

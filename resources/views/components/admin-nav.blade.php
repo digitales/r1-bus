@@ -10,6 +10,7 @@
         ],
         'Times' => [
             ['buses', 'Bus times', 'clock', null],
+            ['trains', 'Train times', 'ticket', null],
         ],
         'Devices' => [
             ['reader', 'Xteink X4 Pro', 'book-open', null],

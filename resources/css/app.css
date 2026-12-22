@@ -183,6 +183,11 @@
             color: white;
         }
 
+        &[data-view='trains'] {
+            background: var(--color-blue-800);
+            color: white;
+        }
+
         &[aria-pressed='true'] {
             z-index: 3;
             touch-action: none;

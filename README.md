@@ -4,7 +4,7 @@ Live TfL bus arrivals on a Rabbit R1, for the stops you wait at on the way out a
 
 The R1 loads one small web page, 240 by 282 pixels, served by this Laravel app. Inside a period the page asks the app for arrivals every 20 seconds. The app asks TfL, caches the answer, and sends back the next buses for the right stop.
 
-There is no database. The R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk, and the stops in `stops.json` beside it. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
+There is no database. The R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk, with the stops in `stops.json` and the [train journeys](#train-times) in `trains.json` beside it. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
 
 ## How it behaves
 
@@ -33,6 +33,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/school` holds the finish time, term dates and days off.
 - `/admin/buses` holds the bus stops that both devices choose from.
+- `/admin/trains` keeps the train journeys and shows their next departures.
 - `/admin/reader` is the X4 Pro: its timeline, school screen, preview and set up, each on its own tab.
 - `/admin/r1` chooses the stops the R1 shows, and has its link.
 
@@ -126,13 +127,13 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 
 | When | Shows |
 | --- | --- |
-| Inside a block you set on a school day | What the block says: buses, the week, today or what is next |
-| Between two bus blocks | The week: dates, book, phonics and maths |
-| Before the first bus block | What today needs |
-| After the last bus block, if tomorrow is a school day | What tomorrow needs |
+| Inside a block you set on a school day | What the block says: buses, trains, the week, today or what is next |
+| Between two bus or train blocks | The week: dates, book, phonics and maths |
+| Before the first bus or train block | What today needs |
+| After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
 | Weekends and holidays | When school is back |
 
-Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
+Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 
 An approved early finish moves the blocks marked for it by the same amount.
 
@@ -165,10 +166,16 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 ```
 
 - `routes` limits the buses the X4 Pro shows. Leave it empty for every route. The R1 always shows every route.
-- `periods` are the blocks of the timeline. `view` is `buses`, `week`, `today` or `tomorrow`, and buses when left out. Only buses need a `stop`.
+- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
+
+### Term dates
+
+"Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. Nothing changes until you press Save.
+
+There is no national list of term dates, and academies, free schools and faith schools can set their own. For those, or for INSET days, paste a link to the school's own page. It works for schools in England, and cannot read PDFs. The chosen school is kept in `school.json`.
 
 ### School emails
 
@@ -202,9 +209,23 @@ Attachments are not read. The review page says when there were some.
 
 Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
-The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
+The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. Trains are drawn the same way. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
+
+## Train times
+
+TfL has no live times for National Rail stations such as Blackheath, so these come from National Rail's Live Departure Board.
+
+1. [Register at the Rail Data Marketplace](https://raildata.org.uk/registerPartner) as an individual. Approval can take a few working days.
+2. [Subscribe to Live Departure Board](https://raildata.org.uk/dataProduct/P-d81d6eaf-8060-4467-a339-1c833e50cbbe/overview). It is free.
+3. Copy the Consumer key from the subscription's Specification tab and set `NATIONAL_RAIL_API_KEY` on the host.
+
+If that tab shows a different address from the one in `config/services.php`, set `NATIONAL_RAIL_BASE_URL` too, up to and including `LDBWS`.
+
+Add journeys at `/admin/trains`. Each one asks National Rail at most once every 45 seconds, for direct trains in the next two hours. Limits live in `config/trains.php`. If National Rail stops answering, the last good answer is used for up to 15 minutes and marked as old.
+
+The station names in `resources/data/` are under the Open Database License, see the README there.
 
 ## Change the R1 times
 

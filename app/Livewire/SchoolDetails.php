@@ -6,6 +6,7 @@ use App\School\SchoolSettings;
 use App\School\SchoolStore;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -46,6 +47,32 @@ class SchoolDetails extends Component
 
         $this->form = $this->saved($store);
         $this->notice = 'Saved. The X4 Pro uses this at its next refresh.';
+    }
+
+    /**
+     * Put looked-up dates in the form, to be checked and saved. They replace
+     * the terms in the time they cover. Days off are only ever added.
+     *
+     * @param  list<array{start: string, end: string}>  $terms
+     * @param  list<string>  $closed
+     */
+    #[On('term-dates-chosen')]
+    public function useTermDates(array $terms, array $closed): void
+    {
+        if ($terms === []) {
+            return;
+        }
+
+        $from = min(array_column($terms, 'start'));
+        $until = max(array_column($terms, 'end'));
+        $others = array_filter($this->form['terms'], fn (array $term) => $term['end'] !== '' && ($term['end'] < $from || $term['start'] > $until));
+
+        $this->form['terms'] = collect([...$others, ...$terms])->sortBy('start')->values()->all();
+        $this->form['closed'] = collect(array_column($this->form['closed'], 'date'))
+            ->merge($closed)->filter()->unique()->sort()
+            ->map(fn (string $date) => ['date' => $date])->values()->all();
+        $this->notice = null;
+        $this->resetValidation();
     }
 
     public function addRow(string $list): void

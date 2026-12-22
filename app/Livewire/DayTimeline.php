@@ -7,6 +7,7 @@ use App\School\DayPlan;
 use App\School\SchoolSettings;
 use App\School\SchoolStore;
 use App\Services\StopList;
+use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -67,7 +68,7 @@ class DayTimeline extends Component
         $stop = (string) array_key_first($stops->all());
         $view = $stop === '' ? ReaderView::Week : ReaderView::Buses;
 
-        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop] + ['follows_finish' => false, 'check_minutes' => ''];
+        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop] + ['journey' => '', 'follows_finish' => false, 'check_minutes' => ''];
         $this->selected = array_key_last($this->form['periods']);
         $this->notice = null;
     }
@@ -81,11 +82,12 @@ class DayTimeline extends Component
         $this->resetValidation();
     }
 
-    public function render(SchoolStore $store, StopList $stops): View
+    public function render(SchoolStore $store, StopList $stops, TrainStore $trains): View
     {
         return view('livewire.day-timeline', [
             'stops' => $stops->all(),
-            'timeline' => $this->timeline($stops->all()),
+            'journeys' => $trains->journeys(),
+            'timeline' => $this->timeline($stops->all(), $trains->journeys()),
             'unsaved' => $this->toSettings($this->form) != $this->toSettings($this->saved($store)),
         ]);
     }
@@ -96,7 +98,7 @@ class DayTimeline extends Component
      *
      * @return array{from: int, to: int, blocks: list<array<string, mixed>>, gaps: list<array<string, mixed>>}
      */
-    private function timeline(array $stops): array
+    private function timeline(array $stops, array $journeys): array
     {
         $day = CarbonImmutable::today();
         $minutes = fn (string $time) => (int) $day->diffInMinutes($day->setTimeFromTimeString($time));
@@ -114,7 +116,11 @@ class DayTimeline extends Component
                 'end' => max($end, $start + 15),
                 'time' => ($period['start'] ?: '?').' to '.($period['end'] ?: '?'),
                 'view' => $view,
-                'label' => $view === ReaderView::Buses ? ($stops[$period['stop']]['heading'] ?? 'Pick a stop') : $view->label(),
+                'label' => match ($view) {
+                    ReaderView::Buses => $stops[$period['stop']]['heading'] ?? 'Pick a stop',
+                    ReaderView::Trains => isset($journeys[$period['journey']]) ? $journeys[$period['journey']]->heading() : 'Pick a journey',
+                    default => $view->label(),
+                },
                 'check' => $period['check_minutes'],
                 'problem' => $this->getErrorBag()->has("form.periods.{$index}.*"),
             ];
@@ -184,6 +190,7 @@ class DayTimeline extends Component
             'end' => $period['end'],
             'view' => $period['view'] ?? ReaderView::Buses->value,
             'stop' => $period['stop'] ?? '',
+            'journey' => $period['journey'] ?? '',
             'follows_finish' => (bool) ($period['follows_finish'] ?? false),
             'check_minutes' => (string) ($period['check_minutes'] ?? ''),
         ], $settings['periods'])];
@@ -193,6 +200,7 @@ class DayTimeline extends Component
     {
         return ['periods' => array_map(fn (array $period) => [
             'stop' => $period['view'] === ReaderView::Buses->value ? $period['stop'] : null,
+            'journey' => $period['view'] === ReaderView::Trains->value ? $period['journey'] : null,
             'check_minutes' => $period['check_minutes'] === '' ? null : (int) $period['check_minutes'],
         ] + $period, $form['periods'])];
     }

@@ -58,6 +58,21 @@ final class SchoolStore
         $this->saveSettings($changed + Arr::except($this->rawSettings() ?? SchoolSettings::blank(), 'stops'));
     }
 
+    /**
+     * Where the term dates are looked up. A page of null means the council's.
+     *
+     * @return array{school: ?array{urn: int, name: string, address: string, postcode: string, website: ?string}, page: ?string}
+     */
+    public function termSource(): array
+    {
+        return ($this->json->read()['term_source'] ?? []) + ['school' => null, 'page' => null];
+    }
+
+    public function saveTermSource(?array $school, ?string $page): void
+    {
+        $this->json->write(fn (array $data) => ['term_source' => ['school' => $school, 'page' => $page]] + $data);
+    }
+
     public function layout(): ScreenLayout
     {
         return ScreenLayout::from($this->json->read()['layout'] ?? null);
