@@ -47,6 +47,10 @@ return [
         'key' => env('NATIONAL_RAIL_API_KEY'),
     ],
 
+    'met_norway' => [
+        'base_url' => env('MET_NORWAY_BASE_URL', 'https://api.met.no'),
+    ],
+
     'openrouter' => [
         'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
         'key' => env('OPENROUTER_API_KEY'),
