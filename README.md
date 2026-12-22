@@ -29,13 +29,13 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 ## The website
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
-- `/admin` shows what needs doing, both screens as they are now, and the next school day.
+- `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/school` holds the finish time, term dates and days off.
 - `/admin/buses` holds the bus stops that both devices choose from.
 - `/admin/trains` keeps the train journeys and shows their next departures.
 - `/admin/reader` is the X4 Pro: its timeline, school screen, preview and set up, each on its own tab.
-- `/admin/r1` chooses the stops the R1 shows, and has its link.
+- `/admin/r1` chooses the stops the R1 shows, and has its link. `/admin/r1/preview` shows its screen at any date and time.
 
 `x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
 
