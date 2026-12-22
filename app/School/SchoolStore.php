@@ -3,24 +3,29 @@
 namespace App\School;
 
 use App\Services\JsonFile;
+use App\Services\StopList;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
  * Everything the school side remembers, in school.json on the default disk:
- * the settings, the reader's token, recent emails and what was approved.
+ * the settings, the reader's token, recent emails and what was approved. The
+ * settings are read and saved with the stops, which StopList keeps.
  */
 final class SchoolStore
 {
     private JsonFile $json;
 
-    public function __construct()
+    public function __construct(private StopList $stops)
     {
         $this->json = new JsonFile('school.json', 'school-store');
     }
 
     public function rawSettings(): ?array
     {
-        return $this->json->read()['settings'] ?? null;
+        $settings = $this->json->read()['settings'] ?? null;
+
+        return $settings === null ? null : ['stops' => $this->stops->all()] + $settings;
     }
 
     public function settings(): ?SchoolSettings
@@ -30,11 +35,27 @@ final class SchoolStore
         return $settings === null ? null : SchoolSettings::fromArray($settings);
     }
 
+    /**
+     * Stops in the settings are added to the shared list, or change the ones
+     * there. Leaving one out does not remove it, because the R1 may use it.
+     */
     public function saveSettings(array $settings): void
     {
-        SchoolSettings::fromArray($settings);
+        $stops = $settings['stops'] ?? [];
+        SchoolSettings::fromArray(['stops' => is_array($stops) ? $stops + $this->stops->all() : $stops] + $settings);
 
-        $this->json->write(fn (array $data) => ['settings' => $settings] + $data);
+        // First, even with nothing to add: until the list has its own file it
+        // is read from the settings this replaces.
+        $this->stops->save($stops);
+        $this->json->write(fn (array $data) => ['settings' => Arr::except($settings, 'stops')] + $data);
+    }
+
+    /**
+     * Save some of the settings and leave the rest as they are.
+     */
+    public function changeSettings(array $changed): void
+    {
+        $this->saveSettings($changed + Arr::except($this->rawSettings() ?? SchoolSettings::blank(), 'stops'));
     }
 
     public function layout(): ScreenLayout

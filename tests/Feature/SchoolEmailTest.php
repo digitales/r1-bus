@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\ReaderSettings;
+use App\Livewire\ReaderSetup;
 use App\Livewire\SchoolEmails;
 use App\School\SchoolStore;
 use App\School\WeekExtraction;
@@ -238,12 +238,12 @@ it('escapes email text on the page', function () {
 });
 
 it('keeps the reader page behind the login', function () {
-    $this->get('/admin/reader')->assertRedirect('/login');
-    $this->actingAs(makeAdmin())->get('/admin/reader')->assertOk()->assertSee('Download the app');
+    $this->get('/admin/reader/setup')->assertRedirect('/login');
+    $this->actingAs(makeAdmin())->get('/admin/reader/setup')->assertOk()->assertSee('Download the app');
 });
 
 it('saves settings only when they make sense', function () {
-    $page = Livewire::actingAs(makeAdmin())->test(ReaderSettings::class);
+    $page = Livewire::actingAs(makeAdmin())->test(ReaderSetup::class);
     $before = app(SchoolStore::class)->rawSettings();
 
     $page->set('json', '{nope')->call('saveJson')->assertSee('not valid JSON');

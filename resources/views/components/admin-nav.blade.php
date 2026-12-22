@@ -1,28 +1,48 @@
 @php
     $waiting = collect(app(\App\School\SchoolStore::class)->emails())->whereIn('status', ['review', 'failed'])->count();
-    $links = [
-        ['admin', 'Overview', 'home', null],
-        ['emails', 'School emails', 'inbox', $waiting ?: null],
-        ['reader', 'Lock screen reader', 'book-open', null],
-        ['reader.preview', 'Preview the reader', 'tv', null],
-        ['r1.stops', 'Rabbit R1', 'device-phone-mobile', null],
+    $groups = [
+        '' => [
+            ['admin', 'Overview', 'home', null],
+        ],
+        'School' => [
+            ['emails', 'School emails', 'inbox', $waiting ?: null],
+            ['school', 'School and term dates', 'calendar', null],
+        ],
+        'Times' => [
+            ['buses', 'Bus times', 'clock', null],
+        ],
+        'Devices' => [
+            ['reader', 'Xteink X4 Pro', 'book-open', null],
+            ['r1', 'Rabbit R1', 'device-phone-mobile', null],
+        ],
     ];
 @endphp
 <nav aria-label="Admin" class="flex h-full flex-col justify-between gap-8">
-    <ul role="list" class="space-y-1">
-        @foreach ($links as [$route, $label, $icon, $count])
-            <li>
-                <a href="{{ route($route) }}" @if (request()->routeIs($route)) aria-current="page" @endif
-                    class="flex items-center gap-3 rounded-md px-3 py-2.5 text-base/6 font-medium text-neutral-600 hover:bg-neutral-950/5 hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-blue-600 aria-[current=page]:bg-neutral-950/5 aria-[current=page]:text-neutral-950 sm:py-2 sm:text-sm/6">
-                    <x-icon :name="$icon" />
-                    <span class="flex-1">{{ $label }}</span>
-                    @if ($count)
-                        <span class="rounded-full bg-amber-100 px-2 text-amber-900 tabular-nums">{{ $count }}<span class="sr-only"> waiting</span></span>
-                    @endif
-                </a>
-            </li>
+    <div class="space-y-6">
+        @foreach ($groups as $group => $links)
+            {{-- The menu is on the page twice, for wide and narrow screens. --}}
+            @php($id = Str::random(8))
+            <div>
+                @if ($group)
+                    <p id="{{ $id }}" class="px-3 pb-1 text-base/6 text-neutral-500 sm:text-sm/6">{{ $group }}</p>
+                @endif
+                <ul role="list" class="space-y-1" @if ($group) aria-labelledby="{{ $id }}" @endif>
+                    @foreach ($links as [$route, $label, $icon, $count])
+                        <li>
+                            <a href="{{ route($route) }}" @if (request()->routeIs($route, $route.'.*')) aria-current="page" @endif
+                                class="flex items-center gap-3 rounded-md px-3 py-2.5 text-base/6 font-medium text-neutral-600 hover:bg-neutral-950/5 hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-blue-600 aria-[current=page]:bg-neutral-950/5 aria-[current=page]:text-neutral-950 sm:py-2 sm:text-sm/6">
+                                <x-icon :name="$icon" />
+                                <span class="flex-1">{{ $label }}</span>
+                                @if ($count)
+                                    <span class="rounded-full bg-amber-100 px-2 text-amber-900 tabular-nums">{{ $count }}<span class="sr-only"> waiting</span></span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
         @endforeach
-    </ul>
+    </div>
     <div class="space-y-1">
         <a href="{{ route('home') }}" class="flex rounded-md px-3 py-2.5 text-base/6 text-neutral-600 hover:bg-neutral-950/5 hover:text-neutral-950 sm:py-2 sm:text-sm/6">View home page</a>
         <form method="POST" action="{{ route('logout') }}">

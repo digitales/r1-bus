@@ -1,9 +1,8 @@
 @extends('layouts.admin')
-@section('title', 'Lock screen reader')
+@section('title', 'X4 Pro timeline')
+@section('heading', 'Xteink X4 Pro')
+@section('tabs')<x-reader-tabs />@endsection
 
 @section('content')
-    <livewire:reader-layout />
-    <div class="mt-12">
-        <livewire:reader-settings />
-    </div>
+    <livewire:day-timeline />
 @endsection

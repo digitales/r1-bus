@@ -2,7 +2,7 @@
     <div class="min-w-0 flex-1 basis-80 space-y-8">
         <div>
             <h2 class="text-lg/7 font-semibold sm:text-base/6">{{ $live ? 'Now, ' : '' }}{{ $at->format('l j F Y, H:i') }}</h2>
-            <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Uses your saved settings, layout and approved school emails. Nothing you do here changes the reader.</p>
+            <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Uses your saved settings, layout and approved school emails. Nothing you do here changes the X4 Pro.</p>
         </div>
 
         <div class="flex max-w-md flex-wrap items-end gap-4">
@@ -44,7 +44,7 @@
     </div>
 
     <figure class="w-full max-w-sm" wire:loading.class="opacity-60" wire:target="show,step,now">
-        <x-reader-device label="The lock screen reader at this time"><x-reader-screen :screen="$screen" /></x-reader-device>
+        <x-reader-device label="The X4 Pro at this time"><x-reader-screen :screen="$screen" /></x-reader-device>
         @if ($buses && ! $live)
             <figcaption class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">TfL only gives live times, so these are the buses due now, not at {{ $at->format('H:i') }}.</figcaption>
         @endif

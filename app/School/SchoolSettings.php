@@ -3,6 +3,7 @@
 namespace App\School;
 
 use App\Enums\ReaderView;
+use App\Services\StopList;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -46,13 +47,7 @@ final readonly class SchoolSettings
             'closed' => ['array', 'list'],
             'closed.*' => ['date_format:Y-m-d'],
             'normal_finish' => ['required', 'date_format:H:i'],
-            'stops' => ['present', 'array'],
-            'stops.*.naptan_id' => ['required', 'string', 'alpha_num'],
-            'stops.*.name' => ['required', 'string', 'max:60'],
-            'stops.*.letter' => ['nullable', 'string', 'max:4'],
-            'stops.*.heading' => ['required', 'string', 'max:40'],
-            'stops.*.routes' => ['array', 'list'],
-            'stops.*.routes.*' => ['string', 'max:6'],
+            ...StopList::RULES,
             'periods' => ['present', 'array', 'list'],
             'periods.*.start' => ['required', 'date_format:H:i'],
             'periods.*.end' => ['required', 'date_format:H:i', 'after:periods.*.start'],
@@ -71,9 +66,7 @@ final readonly class SchoolSettings
             'terms.*.end' => 'last day',
             'closed.*' => 'date',
             'normal_finish' => 'finish time',
-            'stops.*.name' => 'stop name',
-            'stops.*.heading' => 'title on the reader',
-            'stops.*.routes.*' => 'route',
+            ...StopList::ATTRIBUTES,
             'periods.*.start' => 'start time',
             'periods.*.end' => 'end time',
             'periods.*.view' => 'view',
@@ -134,7 +127,7 @@ final readonly class SchoolSettings
             'terms' => [],
             'closed' => [],
             'normal_finish' => '15:15',
-            'stops' => (object) [],
+            'stops' => [],
             'periods' => [],
             'allowed_senders' => [],
         ];

@@ -4,7 +4,7 @@ Live TfL bus arrivals on a Rabbit R1, for the stops you wait at on the way out a
 
 The R1 loads one small web page, 240 by 282 pixels, served by this Laravel app. Inside a period the page asks the app for arrivals every 20 seconds. The app asks TfL, caches the answer, and sends back the next buses for the right stop.
 
-There is no database. The stops, the R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
+There is no database. The R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk, and the stops in `stops.json` beside it. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
 
 ## How it behaves
 
@@ -31,7 +31,10 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/admin` shows what needs doing, both screens as they are now, and the next school day.
 - `/admin/emails` is where school emails are checked and approved.
-- `/admin/reader` and `/admin/r1` set up the two devices.
+- `/admin/school` holds the finish time, term dates and days off.
+- `/admin/buses` holds the bus stops that both devices choose from.
+- `/admin/reader` is the X4 Pro: its timeline, school screen, preview and set up, each on its own tab.
+- `/admin/r1` chooses the stops the R1 shows, and has its link.
 
 `x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
 
@@ -49,11 +52,11 @@ php artisan bus:make-admin you@example.com
 php artisan serve
 ```
 
-Locally `bus.json` is written to `storage/app/private/`. Delete it to start again.
+Locally `bus.json`, `stops.json` and `school.json` are written to `storage/app/private/`. Delete them to start again.
 
 `npm run build` makes the styles for the home page and the admin. While working on them, run `npm run dev` instead.
 
-Then open `http://localhost:8000/login`, sign in, and search for a stop in each Outward and Inward box under Rabbit R1. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
+Then open `http://localhost:8000/login`, sign in, add your stops under Bus times, then choose them under Rabbit R1. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
 
 `TFL_APP_KEY` in `.env` is optional locally. TfL rate limits requests without a key, so set one in production. Keys are free from the [TfL API portal](https://api-portal.tfl.gov.uk/).
 
@@ -93,7 +96,7 @@ To try it before deploying, tunnel the local server with `cloudflared tunnel --u
 
 ### 2. Copy the R1 link
 
-Sign in at `/login` on the public address and set your stops. The "R1 link" section at the bottom of `/admin/r1` shows a URL like `https://your-host/r1/<token>`. Copy it.
+Sign in at `/login` on the public address, add your stops at `/admin/buses` and choose them at `/admin/r1`. The "R1 link" section at the bottom of `/admin/r1` shows a URL like `https://your-host/r1/<token>`. Copy it.
 
 ### 3. Make the QR code
 
@@ -135,7 +138,7 @@ An approved early finish moves the blocks marked for it by the same amount.
 
 ### Settings
 
-Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the bottom shows the same settings as text for pasting a whole set. They are kept in `school.json` next to `bus.json` on the private disk. They say where a child will be and when, so do not commit real ones.
+Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup` shows them all as text for pasting a whole set. They are kept in `school.json` on the private disk, apart from the stops, which the R1 shares and `stops.json` keeps. Pasting adds and changes stops but never removes one. They say where a child will be and when, so do not commit real ones.
 
 ```json
 {
@@ -161,7 +164,7 @@ Sign in and open `/admin/reader`. The page is a form, and "Edit as JSON" at the 
 }
 ```
 
-- `routes` limits the buses shown. Leave it empty for every route.
+- `routes` limits the buses the X4 Pro shows. Leave it empty for every route. The R1 always shows every route.
 - `periods` are the blocks of the timeline. `view` is `buses`, `week`, `today` or `tomorrow`, and buses when left out. Only buses need a `stop`.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
@@ -192,14 +195,14 @@ Attachments are not read. The review page says when there were some.
 
 `reader/app/` is a mini app for the reader's own XTOS Licorice firmware, build 26111201 or later. Nothing is flashed. The site packs it as an `.xtapp` file with its own address and your token inside, so treat the file like a password.
 
-1. At `/admin/reader`, press "Download the app".
+1. At `/admin/reader/setup`, press "Download the app".
 2. Copy `howsmycommute.xtapp` to the root of the reader's SD card and open it from All Files to install it. If the Ink App menu is missing, tap Model ten times under Settings, About.
 3. Set Settings, Display, Off wallpaper to Default.
 4. Open the app and tap "Use as lock screen".
 
 Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
-The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
+The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 

@@ -12,11 +12,11 @@ use Throwable;
 
 final class ArrivalsService
 {
-    public function __construct(private TflClient $tfl, private BusStore $store) {}
+    public function __construct(private TflClient $tfl, private StopList $stops) {}
 
     public function forSlot(Slot $slot, Direction $direction = Direction::Outward): ?ArrivalsResult
     {
-        $stop = $this->store->stop($slot, $direction);
+        $stop = $this->stops->forR1($slot, $direction);
 
         if ($stop === null) {
             return null;

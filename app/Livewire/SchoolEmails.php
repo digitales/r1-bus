@@ -135,7 +135,7 @@ class SchoolEmails extends Component
 
         $store->publish($extraction, $this->reviewing);
         $this->close();
-        $this->notice = 'Approved. The reader shows it at its next refresh.';
+        $this->notice = 'Approved. The X4 Pro shows it at its next refresh.';
     }
 
     public function discard(SchoolStore $store, string $id): void
