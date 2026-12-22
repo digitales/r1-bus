@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ReaderAppController;
 use App\Http\Middleware\EnsureDeviceToken;
@@ -13,7 +14,7 @@ Route::middleware(['throttle:30,1,device', EnsureDeviceToken::class])
         Route::get('/arrivals', [DeviceController::class, 'arrivals'])->name('r1.arrivals');
     });
 
-Route::redirect('/', '/admin');
+Route::get('/', HomeController::class)->name('home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -22,7 +23,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::view('/admin', 'admin')->name('admin');
+    Route::view('/admin/emails', 'emails')->name('emails');
     Route::view('/admin/reader', 'reader')->name('reader');
     Route::get('/admin/reader/app', ReaderAppController::class)->name('reader.app');
+    Route::view('/admin/r1', 'r1-stops')->name('r1.stops');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });

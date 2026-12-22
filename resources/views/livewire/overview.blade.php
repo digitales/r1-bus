@@ -1,0 +1,57 @@
+<div class="space-y-12">
+    @if ($todo)
+        <ul role="list" class="divide-y divide-amber-900/10 rounded-lg bg-amber-50 px-4 text-base/6 text-amber-950 sm:text-sm/6">
+            @foreach ($todo as $item)
+                <li class="flex items-center justify-between gap-4 py-3">
+                    <span class="min-w-0 text-pretty">{{ $item['text'] }}.</span>
+                    <x-button :href="route($item['route'])">{{ $item['action'] }}</x-button>
+                </li>
+            @endforeach
+        </ul>
+    @else
+        <x-banner>All set. Nothing needs you.</x-banner>
+    @endif
+
+    <x-section title="On the screens now" hint="These are live. The reader updates here every minute, and you can tap the R1 to use it.">
+        <div class="grid items-end gap-x-12 gap-y-10 sm:grid-cols-2">
+            <figure>
+                <div class="max-w-64"><livewire:reader-preview /></div>
+                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Lock screen reader</figcaption>
+            </figure>
+            <figure>
+                <div class="w-[282px] max-w-full overflow-hidden rounded-3xl bg-rabbit p-5">
+                    <iframe src="{{ $r1Url }}" title="The R1 now" width="240" height="282" loading="lazy" class="rounded-lg bg-black"></iframe>
+                </div>
+                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Rabbit R1</figcaption>
+            </figure>
+        </div>
+    </x-section>
+
+    <x-section :title="$schoolDay === null ? 'Next school day' : ($schoolDay->isSameDay($today) ? 'Today, ' : 'Next school day, ').$schoolDay->format('l j F')">
+        <x-slot:actions><x-button :href="route('reader')">Change times</x-button></x-slot:actions>
+        <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
+            @forelse ($periods as $period)
+                <div class="grid grid-cols-[--spacing(32)_1fr] gap-4 py-2.5 first:pt-0">
+                    <dt class="font-medium tabular-nums">{{ $period['start']->format('H:i') }} to {{ $period['end']->format('H:i') }}</dt>
+                    <dd class="text-neutral-600">{{ $schoolStops[$period['stop']]['heading'] }}, from {{ $schoolStops[$period['stop']]['name'] }}</dd>
+                </div>
+            @empty
+                <div class="text-neutral-600">{{ $schoolDay === null ? 'None in the term dates you have added.' : 'No bus times set.' }}</div>
+            @endforelse
+        </dl>
+    </x-section>
+
+    <x-section title="Connections">
+        <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
+            @foreach ($services as [$name, $ready, $on, $off])
+                <div class="grid gap-x-4 py-2.5 first:pt-0 sm:grid-cols-[--spacing(48)_1fr]">
+                    <dt class="font-medium">{{ $name }}</dt>
+                    <dd class="flex min-w-0 gap-2 text-neutral-600">
+                        <x-icon :name="$ready ? 'check' : 'exclamation-triangle'" @class(['h-lh', 'text-green-700' => $ready, 'text-amber-700' => ! $ready]) />
+                        <span class="min-w-0 wrap-break-word">{{ $ready ? $on : $off }}</span>
+                    </dd>
+                </div>
+            @endforeach
+        </dl>
+    </x-section>
+</div>

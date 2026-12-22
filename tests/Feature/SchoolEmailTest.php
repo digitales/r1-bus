@@ -246,13 +246,13 @@ it('saves settings only when they make sense', function () {
     $page = Livewire::actingAs(makeAdmin())->test(ReaderSettings::class);
     $before = app(SchoolStore::class)->rawSettings();
 
-    $page->set('json', '{nope')->call('save')->assertSee('not valid JSON');
+    $page->set('json', '{nope')->call('saveJson')->assertSee('not valid JSON');
     $page->set('json', json_encode(schoolSettings(['periods' => [['start' => '08:00', 'end' => '09:00', 'stop' => 'nowhere']]])))
-        ->call('save')->assertSee('nowhere');
+        ->call('saveJson')->assertSee('nowhere');
     $page->set('json', json_encode(schoolSettings(['terms' => [['start' => '2026-12-01', 'end' => '2026-09-01']]])))
-        ->call('save')->assertDontSee('Saved.');
+        ->call('saveJson')->assertDontSee('Saved.');
     expect(app(SchoolStore::class)->rawSettings())->toBe($before);
 
-    $page->set('json', json_encode(schoolSettings(['class' => 'Year 1'])))->call('save')->assertSee('Saved.');
+    $page->set('json', json_encode(schoolSettings(['class' => 'Year 1'])))->call('saveJson')->assertSee('Saved.');
     expect(app(SchoolStore::class)->settings()->class)->toBe('Year 1');
 });

@@ -1,144 +1,187 @@
-<div>
+<div class="space-y-12">
     @if ($problem)
-        <p class="error" role="alert">{{ $problem }}</p>
+        <x-banner kind="error">{{ $problem }}</x-banner>
     @endif
     @if ($notice)
-        <p class="notice" role="status">{{ $notice }}</p>
+        <x-banner>{{ $notice }}</x-banner>
     @endif
 
     @if ($email)
-        <section class="card" wire:key="review-{{ $email['id'] }}">
-            <h2>Check this email</h2>
-            <p class="muted">{{ $email['subject'] }}</p>
+        <div wire:key="review-{{ $email['id'] }}">
+            <x-button variant="ghost" icon="arrow-left" wire:click="close" class="-ml-1.5">All emails</x-button>
+            <h2 class="mt-4 text-lg/7 font-semibold">Check this email</h2>
+            <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Under each item are the words it came from. Correct anything that is wrong. Empty items are left out.</p>
             @if ($email['attachments'])
-                <p class="error">It had {{ $email['attachments'] }} {{ Str::plural('attachment', $email['attachments']) }}, which {{ $email['attachments'] === 1 ? 'was' : 'were' }} not read.</p>
+                <x-banner kind="error" class="mt-4">It had {{ $email['attachments'] }} {{ Str::plural('attachment', $email['attachments']) }}, which {{ $email['attachments'] === 1 ? 'was' : 'were' }} not read.</x-banner>
             @endif
 
-            <form wire:submit="approve">
-                <label for="week">Week starting</label>
-                <input id="week" type="date" wire:model="form.week_commencing">
+            <div class="mt-6 grid items-start gap-12 lg:grid-cols-[3fr_2fr]">
+                <form wire:submit="approve" class="min-w-0 space-y-8">
+                    <x-field class="max-w-xs" label="Week starting" model="form.week_commencing" type="date" />
 
-                @foreach ($topics as $topic)
-                    <label for="{{ $topic }}">{{ $topic === 'book' ? 'Focus book' : ucfirst($topic) }}</label>
-                    <input id="{{ $topic }}" type="text" wire:model="form.{{ $topic }}.text">
-                    <input type="text" wire:model="form.{{ $topic }}.detail" placeholder="More detail" aria-label="{{ ucfirst($topic) }} detail">
-                    @include('livewire.partials.quote', ['quote' => $form[$topic]['quote'], 'text' => $email['text']])
-                @endforeach
-
-                <h3 class="gap">Dates</h3>
-                @foreach ($form['events'] as $index => $event)
-                    <div class="direction" wire:key="event-{{ $index }}">
-                        <div class="row">
-                            <input type="date" wire:model="form.events.{{ $index }}.date" aria-label="Date">
-                            <input type="time" wire:model="form.events.{{ $index }}.time" aria-label="Time">
-                        </div>
-                        <input type="text" wire:model="form.events.{{ $index }}.title" placeholder="What" aria-label="What">
-                        <input type="text" wire:model="form.events.{{ $index }}.detail" placeholder="More detail" aria-label="Detail">
-                        <div class="row">
-                            <select wire:model="form.events.{{ $index }}.kind" aria-label="Kind">
-                                <option value="event">Event</option>
-                                <option value="early_finish">Early finish, moves the buses</option>
-                                <option value="closed">School closed</option>
-                            </select>
-                            <button type="button" class="plain" wire:click="dropRow('events', {{ $index }})">Remove</button>
-                        </div>
-                        @include('livewire.partials.quote', ['quote' => $event['quote'], 'text' => $email['text']])
-                    </div>
-                @endforeach
-                <p class="actions"><button type="button" class="plain" wire:click="addEvent">Add a date</button></p>
-
-                @if ($form['weekly'])
-                    <h3 class="gap">New weekly reminders</h3>
-                    @foreach ($form['weekly'] as $index => $rule)
-                        <div class="direction" wire:key="weekly-{{ $index }}">
-                            <p class="current">Every {{ ucfirst($rule['weekday']) }}</p>
-                            <div class="row">
-                                <input type="text" wire:model="form.weekly.{{ $index }}.title" aria-label="Weekly reminder">
-                                <button type="button" class="plain" wire:click="dropRow('weekly', {{ $index }})">Remove</button>
+                    @foreach ($topics as $topic)
+                        @php($label = $topic === 'book' ? 'Focus book' : ucfirst($topic))
+                        <div>
+                            <label for="{{ $topic }}" class="text-base/6 font-medium sm:text-sm/6">{{ $label }}</label>
+                            <div class="mt-1 grid gap-2 sm:grid-cols-2">
+                                <input id="{{ $topic }}" name="{{ $topic }}" type="text" wire:model="form.{{ $topic }}.text" class="control">
+                                <input name="{{ $topic }}-detail" type="text" wire:model="form.{{ $topic }}.detail" placeholder="More detail" aria-label="{{ $label }} detail" class="control">
                             </div>
-                            @include('livewire.partials.quote', ['quote' => $rule['quote'], 'text' => $email['text']])
+                            @include('livewire.partials.quote', ['quote' => $form[$topic]['quote'], 'text' => $email['text']])
                         </div>
                     @endforeach
-                @endif
 
-                @foreach ($errors->all() as $error)
-                    <p class="error" role="alert">{{ $error }}</p>
-                @endforeach
+                    <div>
+                        <div class="flex items-center justify-between gap-4">
+                            <h3 class="text-base/6 font-semibold">Dates</h3>
+                            <x-button icon="plus" wire:click="addEvent">Add a date</x-button>
+                        </div>
+                        <div class="mt-3 space-y-4">
+                            @foreach ($form['events'] as $index => $event)
+                                <div wire:key="event-{{ $index }}" class="rounded-lg p-4 ring-1 ring-neutral-950/10">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="text" name="event-title-{{ $index }}" wire:model="form.events.{{ $index }}.title" placeholder="What" aria-label="What" @error("form.events.{$index}.title") aria-invalid="true" @enderror class="control col-span-2">
+                                        <input type="date" name="event-date-{{ $index }}" wire:model="form.events.{{ $index }}.date" aria-label="Date" @error("form.events.{$index}.date") aria-invalid="true" @enderror class="control">
+                                        <input type="time" name="event-time-{{ $index }}" wire:model="form.events.{{ $index }}.time" aria-label="Time" @error("form.events.{$index}.time") aria-invalid="true" @enderror class="control">
+                                        <input type="text" name="event-detail-{{ $index }}" wire:model="form.events.{{ $index }}.detail" placeholder="More detail" aria-label="Detail" class="control col-span-2">
+                                    </div>
+                                    <div class="mt-2 flex items-center gap-2">
+                                        <x-select name="event-kind-{{ $index }}" wire:model="form.events.{{ $index }}.kind" aria-label="Kind">
+                                            <option value="event">Event</option>
+                                            <option value="early_finish">Early finish, moves the buses</option>
+                                            <option value="closed">School closed</option>
+                                        </x-select>
+                                        <x-remove label="Remove this date" wire:click="dropRow('events', {{ $index }})" />
+                                    </div>
+                                    @include('livewire.partials.quote', ['quote' => $event['quote'], 'text' => $email['text']])
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
 
-                <details><summary>Read the email</summary><p class="email">{{ $email['text'] }}</p></details>
-
-                <p class="actions">
-                    <button type="submit">Approve</button>
-                    <button type="button" class="plain" wire:click="close">Later</button>
-                    <button type="button" class="plain" wire:click="discard('{{ $email['id'] }}')" wire:confirm="Delete this email?">Delete</button>
-                </p>
-            </form>
-        </section>
-    @endif
-
-    <section class="card">
-        <h2>School emails</h2>
-        @forelse ($emails as $item)
-            <div class="direction" wire:key="email-{{ $item['id'] }}">
-                <p class="current">
-                    {{ $item['subject'] ?: 'No subject' }}
-                    <span class="muted">{{ \Carbon\CarbonImmutable::createFromTimestamp($item['sent_at'], config('bus.timezone'))->format('j M') }}</span>
-                </p>
-                @if ($item['status'] === 'ignored')
-                    <p class="muted">From {{ $item['from'] ?: 'an unknown address' }}, which is not an allowed sender, so it was not read.</p>
-                    <details><summary>Show it</summary><p class="email">{{ $item['text'] }}</p></details>
-                @elseif ($item['status'] === 'failed')
-                    <p class="error">{{ $item['problem'] }}</p>
-                @endif
-                <p class="actions">
-                    @if ($item['status'] === 'review')
-                        <button type="button" wire:click="open('{{ $item['id'] }}')">Review</button>
-                    @elseif ($item['status'] === 'approved')
-                        <button type="button" class="plain" wire:click="open('{{ $item['id'] }}')">Approved, open again</button>
-                    @else
-                        <button type="button" class="plain" wire:click="read('{{ $item['id'] }}')">{{ $item['status'] === 'failed' ? 'Try again' : 'Read it' }}</button>
+                    @if ($form['weekly'])
+                        <div>
+                            <h3 class="text-base/6 font-semibold">New weekly reminders</h3>
+                            <div class="mt-3 space-y-4">
+                                @foreach ($form['weekly'] as $index => $rule)
+                                    <div wire:key="weekly-{{ $index }}">
+                                        <label for="weekly-{{ $index }}" class="text-base/6 font-medium sm:text-sm/6">Every {{ ucfirst($rule['weekday']) }}</label>
+                                        <div class="mt-1 flex items-center gap-2">
+                                            <input id="weekly-{{ $index }}" name="weekly-{{ $index }}" type="text" wire:model="form.weekly.{{ $index }}.title" class="control">
+                                            <x-remove label="Remove this reminder" wire:click="dropRow('weekly', {{ $index }})" />
+                                        </div>
+                                        @include('livewire.partials.quote', ['quote' => $rule['quote'], 'text' => $email['text']])
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
                     @endif
-                    <button type="button" class="plain" wire:click="discard('{{ $item['id'] }}')" wire:confirm="Delete this email?">Delete</button>
-                </p>
-            </div>
-        @empty
-            <p class="muted">None yet. Forward one, or paste one below.</p>
-        @endforelse
-    </section>
 
-    <section class="card">
-        <h2>Paste an email</h2>
-        <form wire:submit="paste">
-            <label for="pasted-date">Sent on</label>
-            <input id="pasted-date" type="date" wire:model="pastedDate">
-            <label for="pasted">Text</label>
-            <textarea id="pasted" wire:model="pasted" rows="6"></textarea>
-            @error('pasted') <p class="error" role="alert">{{ $message }}</p> @enderror
-            @error('pastedDate') <p class="error" role="alert">{{ $message }}</p> @enderror
-            <p class="actions">
-                <button type="submit" wire:loading.attr="disabled" wire:target="paste">
+                    @if ($errors->any())
+                        <x-banner kind="error">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </x-banner>
+                    @endif
+
+                    <div class="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-neutral-950/10 bg-white py-3">
+                        <x-button type="submit" variant="primary" size="md">Approve</x-button>
+                        <x-button variant="ghost" size="md" wire:click="close">Later</x-button>
+                        <x-button variant="ghost" size="md" class="ml-auto" wire:click="discard('{{ $email['id'] }}')" wire:confirm="Delete this email?">Delete</x-button>
+                    </div>
+                </form>
+
+                <div class="min-w-0 rounded-lg bg-neutral-50 p-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh---spacing(12))] lg:overflow-y-auto">
+                    <h3 class="text-base/6 font-semibold wrap-break-word">{{ $email['subject'] ?: 'No subject' }}</h3>
+                    <p class="mt-3 text-base/7 wrap-break-word whitespace-pre-wrap text-neutral-700 sm:text-sm/6">{{ $email['text'] }}</p>
+                </div>
+            </div>
+        </div>
+    @else
+        <div>
+            <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Forwarded emails arrive here. The AI reads each one, you check it, and what you approve goes on the reader.</p>
+            <div class="mt-5 divide-y divide-neutral-950/5 border-y border-neutral-950/10">
+                @forelse ($emails as $item)
+                    <div wire:key="email-{{ $item['id'] }}" class="py-4">
+                        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                            <div class="min-w-0">
+                                <p class="text-base/6 font-medium wrap-break-word">{{ $item['subject'] ?: 'No subject' }}</p>
+                                <p class="flex flex-wrap items-center gap-x-2 text-base/6 text-neutral-600 sm:text-sm/6">
+                                    @php([$status, $colour] = [
+                                        'review' => ['Ready to check', 'bg-amber-100 text-amber-900'],
+                                        'approved' => ['Approved', 'bg-green-100 text-green-900'],
+                                        'failed' => ['Could not be read', 'bg-red-100 text-red-900'],
+                                        'ignored' => ['Not read', 'bg-neutral-100 text-neutral-700'],
+                                    ][$item['status']])
+                                    <span class="rounded-full px-2 {{ $colour }}">{{ $status }}</span>
+                                    <span>{{ \Carbon\CarbonImmutable::createFromTimestamp($item['sent_at'], config('bus.timezone'))->format('D j M') }}</span>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                @if ($item['status'] === 'review')
+                                    <x-button wire:click="open('{{ $item['id'] }}')">Review</x-button>
+                                @elseif ($item['status'] === 'approved')
+                                    <x-button wire:click="open('{{ $item['id'] }}')">Open again</x-button>
+                                @else
+                                    <x-button wire:click="read('{{ $item['id'] }}')" wire:loading.attr="disabled" wire:target="read('{{ $item['id'] }}')">
+                                        <span wire:loading.remove wire:target="read('{{ $item['id'] }}')">{{ $item['status'] === 'failed' ? 'Try again' : 'Read it' }}</span>
+                                        <span wire:loading wire:target="read('{{ $item['id'] }}')">Reading…</span>
+                                    </x-button>
+                                @endif
+                                <x-remove label="Delete this email" wire:click="discard('{{ $item['id'] }}')" wire:confirm="Delete this email?" />
+                            </div>
+                        </div>
+                        @if ($item['status'] === 'ignored')
+                            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">From {{ $item['from'] ?: 'an unknown address' }}, which is not an <a href="{{ route('reader') }}" class="font-medium text-neutral-950 underline">allowed sender</a>.</p>
+                            <details class="mt-2 text-base/6 sm:text-sm/6">
+                                <summary class="cursor-pointer font-medium">Show it</summary>
+                                <p class="mt-2 wrap-break-word whitespace-pre-wrap text-neutral-700">{{ $item['text'] }}</p>
+                            </details>
+                        @elseif ($item['status'] === 'failed')
+                            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-red-700 sm:text-sm/6">{{ $item['problem'] }}</p>
+                        @endif
+                    </div>
+                @empty
+                    <p class="py-6 text-base/6 text-neutral-600 sm:text-sm/6">None yet. Forward one, or paste one below.</p>
+                @endforelse
+            </div>
+        </div>
+
+        <x-section title="Paste an email" hint="For when forwarding is not set up. Copy the text of the email and the AI reads it straight away.">
+            <form wire:submit="paste" class="max-w-xl space-y-4">
+                <div>
+                    <label for="pasted" class="text-base/6 font-medium sm:text-sm/6">Text</label>
+                    <textarea id="pasted" name="pasted" wire:model="pasted" rows="6" class="control mt-1"></textarea>
+                    <x-error for="pasted" />
+                </div>
+                <x-field class="max-w-xs" label="Sent on" model="pastedDate" type="date" />
+                <x-button type="submit" wire:loading.attr="disabled" wire:target="paste">
                     <span wire:loading.remove wire:target="paste">Read it</span>
                     <span wire:loading wire:target="paste">Reading…</span>
-                </button>
-            </p>
-        </form>
-    </section>
+                </x-button>
+            </form>
+        </x-section>
 
-    @if ($events->isNotEmpty() || $weekly)
-        <section class="card">
-            <h2>On the reader</h2>
-            @foreach ($events as $event)
-                <div class="row item" wire:key="live-{{ $event['id'] }}">
-                    <span>{{ \Carbon\CarbonImmutable::parse($event['date'])->format('D j M') }}: {{ $event['title'] }} {{ $event['time'] }}</span>
-                    <button type="button" class="plain" wire:click="removeEvent('{{ $event['id'] }}')">Remove</button>
-                </div>
-            @endforeach
-            @foreach ($weekly as $rule)
-                <div class="row item" wire:key="live-{{ $rule['id'] }}">
-                    <span>Every {{ ucfirst($rule['weekday']) }}: {{ $rule['title'] }}</span>
-                    <button type="button" class="plain" wire:click="removeWeekly('{{ $rule['id'] }}')">Remove</button>
-                </div>
-            @endforeach
-        </section>
+        @if ($events->isNotEmpty() || $weekly)
+            <x-section title="On the reader" hint="What you have approved so far. Removing something takes it off the reader at its next refresh.">
+                <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
+                    @foreach ($events as $event)
+                        <div class="flex items-center gap-4 py-1.5" wire:key="live-{{ $event['id'] }}">
+                            <dt class="w-32 shrink-0 font-medium tabular-nums">{{ \Carbon\CarbonImmutable::parse($event['date'])->format('D j M') }}</dt>
+                            <dd class="min-w-0 flex-1 text-neutral-600">{{ $event['title'] }} {{ $event['time'] }}</dd>
+                            <dd><x-remove label="Remove {{ $event['title'] }}" wire:click="removeEvent('{{ $event['id'] }}')" /></dd>
+                        </div>
+                    @endforeach
+                    @foreach ($weekly as $rule)
+                        <div class="flex items-center gap-4 py-1.5" wire:key="live-{{ $rule['id'] }}">
+                            <dt class="w-32 shrink-0 font-medium">Every {{ ucfirst($rule['weekday']) }}</dt>
+                            <dd class="min-w-0 flex-1 text-neutral-600">{{ $rule['title'] }}</dd>
+                            <dd><x-remove label="Remove {{ $rule['title'] }}" wire:click="removeWeekly('{{ $rule['id'] }}')" /></dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </x-section>
+        @endif
     @endif
 </div>

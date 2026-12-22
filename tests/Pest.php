@@ -20,6 +20,8 @@ pest()->extend(TestCase::class)
         // The app has no database. Anything that reaches for one fails loudly.
         config(['database.default' => 'none']);
         Sleep::fake();
+        // So the suite passes without a front end build.
+        $this->withoutVite();
     })
     ->in('Feature', 'Unit');
 

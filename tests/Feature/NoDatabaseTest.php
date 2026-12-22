@@ -19,7 +19,8 @@ it('serves the device and the admin page without a database', function () {
 
     $this->post('/login', ['email' => makeAdmin()->email, 'password' => 'correct-horse-battery'])
         ->assertRedirect('/admin');
-    $this->get('/admin')->assertOk()->assertSee('Angel Station');
+    $this->get('/admin')->assertOk();
+    $this->get('/admin/r1')->assertOk()->assertSee('Angel Station');
 });
 
 it('ships with drivers that need no database', function () {
