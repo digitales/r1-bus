@@ -158,6 +158,7 @@ class SchoolEmails extends Component
     {
         return view('livewire.school-emails', [
             'emails' => $store->emails(),
+            'sources' => $store->sources(),
             'email' => $this->reviewing === null ? null : $store->email($this->reviewing),
             'events' => collect($store->events())->where('date', '>=', $this->today())->sortBy('date')->values(),
             'weekly' => $store->weekly(),

@@ -24,6 +24,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::view('/admin', 'admin')->name('admin');
     Route::view('/admin/emails', 'emails')->name('emails');
+    Route::view('/admin/weeks', 'school-weeks')->name('weeks');
     Route::view('/admin/school', 'school')->name('school');
     Route::view('/admin/buses', 'bus-stops')->name('buses');
     Route::view('/admin/trains', 'trains')->name('trains');

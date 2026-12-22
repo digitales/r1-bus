@@ -245,7 +245,7 @@ it('says which email the week came from', function () {
     $store->publish($week, 'pasted by hand');
     screenAt('2026-10-05 10:00')->assertJsonPath('source', null);
 
-    $store->saveEmail(['id' => 'x', 'received_at' => now()->getTimestamp(), 'sent_at' => CarbonImmutable::parse('2026-10-02 16:00')->getTimestamp()]);
+    $store->saveEmail(['id' => 'x', 'subject' => 'Next week', 'received_at' => now()->getTimestamp(), 'sent_at' => CarbonImmutable::parse('2026-10-02 16:00')->getTimestamp()]);
     $store->publish($week, 'x');
     screenAt('2026-10-05 10:00')->assertJsonPath('source', 'Email of Fri 2 Oct');
 });

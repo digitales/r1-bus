@@ -4,6 +4,7 @@ namespace App\School;
 
 use App\Services\JsonFile;
 use App\Services\StopList;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
@@ -113,15 +114,15 @@ final class SchoolStore
     {
         $this->json->write(function (array $data) use ($email) {
             $data['emails'][$email['id']] = $email;
-            $data['emails'] = $this->recent($data['emails']);
 
-            return $data;
+            return $this->withoutOldEmails($data);
         });
     }
 
     public function deleteEmail(string $id): void
     {
         $this->json->write(function (array $data) use ($id) {
+            $data['sources'] = $this->sourcesIn($data);
             unset($data['emails'][$id]);
 
             return $data;
@@ -136,7 +137,7 @@ final class SchoolStore
         $emails = $this->json->read()['emails'] ?? [];
 
         if (count($this->recent($emails)) < count($emails)) {
-            $this->json->write(fn (array $data) => ['emails' => $this->recent($data['emails'] ?? [])] + $data);
+            $this->json->write($this->withoutOldEmails(...));
         }
     }
 
@@ -165,14 +166,46 @@ final class SchoolStore
     }
 
     /**
+     * The weekly reminders that applied on this day, so taking one away later
+     * does not change the days before.
+     *
+     * @return list<array{id: string, weekday: string, title: string}>
+     */
+    public function remindersOn(CarbonImmutable $day): array
+    {
+        $date = $day->format('Y-m-d');
+        $rules = [...$this->weekly(), ...($this->json->read()['past_weekly'] ?? [])];
+
+        return array_values(array_filter($rules, fn (array $rule) => $rule['weekday'] === strtolower($day->format('l'))
+            && $date >= ($rule['from'] ?? '')
+            && (! isset($rule['until']) || $date < $rule['until'])));
+    }
+
+    /**
+     * The approved emails and the weeks each one is about. These stay when the
+     * email itself is deleted.
+     *
+     * @return array<string, array{subject: string, sent_at: int, weeks: list<string>}> weeks by their Monday
+     */
+    public function sources(): array
+    {
+        return $this->sourcesIn($this->json->read());
+    }
+
+    /**
      * Add an approved email to what is already there. A later email changes
      * only what it mentions: an empty topic keeps the earlier one, and an event
-     * replaces another only when the date and title are the same.
+     * replaces another only when the date and title are the same. Approving the
+     * same email again first takes back what it added the last time.
      */
     public function publish(array $extraction, string $emailId): void
     {
         $this->json->write(function (array $data) use ($extraction, $emailId) {
             $email = $data['emails'][$emailId] ?? null;
+
+            if (($email['status'] ?? null) === 'approved') {
+                $data = $this->takeBack($data, $email['extraction'], $emailId);
+            }
 
             if ($extraction['week_commencing'] !== null) {
                 $week = $data['weeks'][$extraction['week_commencing']] ?? [];
@@ -193,12 +226,18 @@ final class SchoolStore
 
             foreach ($extraction['weekly'] as $rule) {
                 $id = $this->id($rule['weekday'], $rule['title']);
-                $data['weekly'][$id] = ['id' => $id] + $rule;
+                // The first email to mention a reminder says when it began.
+                $data['weekly'][$id] = ['id' => $id] + $rule + Arr::only($data['weekly'][$id] ?? [
+                    'from' => $this->began($extraction, $email),
+                    'email_id' => $emailId,
+                ], ['from', 'email_id']);
             }
 
             if ($email !== null) {
                 $data['emails'][$emailId]['status'] = 'approved';
                 $data['emails'][$emailId]['extraction'] = $extraction;
+                unset($data['sources'][$emailId]);
+                $data['sources'] = $this->sourcesIn($data);
             }
 
             return $data;
@@ -207,21 +246,107 @@ final class SchoolStore
 
     public function removeEvent(string $id): void
     {
-        $this->remove('events', $id);
-    }
-
-    public function removeWeekly(string $id): void
-    {
-        $this->remove('weekly', $id);
-    }
-
-    private function remove(string $list, string $id): void
-    {
-        $this->json->write(function (array $data) use ($list, $id) {
-            unset($data[$list][$id]);
+        $this->json->write(function (array $data) use ($id) {
+            unset($data['events'][$id]);
 
             return $data;
         });
+    }
+
+    /**
+     * Stops a reminder from today. The days before keep it.
+     */
+    public function removeWeekly(string $id): void
+    {
+        $this->json->write(function (array $data) use ($id) {
+            if (isset($data['weekly'][$id])) {
+                $data['past_weekly'][] = ['until' => CarbonImmutable::now(config('bus.timezone'))->format('Y-m-d')] + $data['weekly'][$id];
+                unset($data['weekly'][$id]);
+            }
+
+            return $data;
+        });
+    }
+
+    /**
+     * Undo publish() for one email, leaving anything a later email changed.
+     */
+    private function takeBack(array $data, array $extraction, string $emailId): array
+    {
+        $monday = $extraction['week_commencing'];
+
+        foreach (WeekExtraction::TOPICS as $topic) {
+            if ($monday !== null && $extraction[$topic] !== null && ($data['weeks'][$monday][$topic] ?? null) === $extraction[$topic]) {
+                unset($data['weeks'][$monday][$topic]);
+            }
+        }
+
+        if ($monday !== null && Arr::only($data['weeks'][$monday] ?? [], WeekExtraction::TOPICS) === []) {
+            unset($data['weeks'][$monday]);
+        }
+
+        foreach ($extraction['events'] as $event) {
+            $id = $this->id($event['date'], $event['title']);
+
+            if (Arr::except($data['events'][$id] ?? [], 'id') === $event) {
+                unset($data['events'][$id]);
+            }
+        }
+
+        $data['weekly'] = array_filter($data['weekly'] ?? [], fn (array $rule) => ($rule['email_id'] ?? null) !== $emailId);
+
+        return $data;
+    }
+
+    /**
+     * The first day a reminder is known to apply, or null when nothing says.
+     */
+    private function began(array $extraction, ?array $email): ?string
+    {
+        $dates = array_filter([$extraction['week_commencing'], $email === null ? null : $this->day($email['sent_at'])->format('Y-m-d')]);
+
+        return $dates === [] ? null : min($dates);
+    }
+
+    /**
+     * What is kept of approved emails, with any approved before this was kept.
+     */
+    private function sourcesIn(array $data): array
+    {
+        $approved = array_filter($data['emails'] ?? [], fn (array $email) => ($email['status'] ?? null) === 'approved');
+
+        return ($data['sources'] ?? []) + array_map(fn (array $email) => [
+            'subject' => $email['subject'],
+            'sent_at' => $email['sent_at'],
+            'weeks' => $this->weeksOf($email['extraction'], $email['sent_at']),
+        ], $approved);
+    }
+
+    /**
+     * The week an email describes and the weeks of its dates. One with neither
+     * belongs to the week it was sent.
+     *
+     * @return list<string>
+     */
+    private function weeksOf(array $extraction, int $sentAt): array
+    {
+        $weeks = array_map(
+            fn (string $date) => CarbonImmutable::parse($date)->startOfWeek()->format('Y-m-d'),
+            array_filter([$extraction['week_commencing'], ...array_column($extraction['events'], 'date')]),
+        );
+        sort($weeks);
+
+        return array_values(array_unique($weeks)) ?: [$this->day($sentAt)->startOfWeek()->format('Y-m-d')];
+    }
+
+    private function day(int $timestamp): CarbonImmutable
+    {
+        return CarbonImmutable::createFromTimestamp($timestamp, config('bus.timezone'));
+    }
+
+    private function withoutOldEmails(array $data): array
+    {
+        return ['sources' => $this->sourcesIn($data), 'emails' => $this->recent($data['emails'] ?? [])] + $data;
     }
 
     private function id(string $when, string $title): string
