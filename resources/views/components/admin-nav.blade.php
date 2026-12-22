@@ -3,6 +3,7 @@
     $groups = [
         '' => [
             ['admin', 'Overview', 'home', null],
+            ['reminders', 'Reminders', 'bell', null],
         ],
         'School' => [
             ['emails', 'School emails', 'inbox', $waiting ?: null],

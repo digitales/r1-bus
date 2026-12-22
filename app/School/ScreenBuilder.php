@@ -23,7 +23,7 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
-    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private MorningWeather $weather) {}
+    public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private ReminderStore $reminders, private MorningWeather $weather) {}
 
     public function at(CarbonInterface $now): array
     {
@@ -38,10 +38,6 @@ final class ScreenBuilder
 
         $calendar = new SchoolCalendar($settings, $this->store->events());
         $today = $now->startOfDay();
-
-        if (! $calendar->isSchoolDay($today)) {
-            return $this->outOfHours($now, $calendar, $today->addDay());
-        }
 
         $plan = $calendar->plan($today);
         $block = $plan->blockAt($now);
@@ -85,7 +81,7 @@ final class ScreenBuilder
         $screen = $day->isSameDay($today) ? $this->at($now) : $this->anotherDay($today, $day, $calendar);
 
         return $screen + ['day' => $day->format('Y-m-d')]
-            + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today));
+            + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today, fn (CarbonImmutable $other) => $this->needs($other, $calendar, false) !== []));
     }
 
     private function anotherDay(CarbonImmutable $today, CarbonImmutable $day, SchoolCalendar $calendar): array
@@ -107,7 +103,7 @@ final class ScreenBuilder
                 $rows === [] => 'Nothing extra to bring or remember.',
                 default => null,
             },
-            'source' => $school ? $this->travelStarts('First', $calendar->plan($day)->firstTravel()) : null,
+            'source' => $this->travelStarts('First', $calendar->plan($day)->firstTravel()),
         ]);
     }
 
@@ -205,7 +201,7 @@ final class ScreenBuilder
 
         $rows = [];
 
-        for ($day = $now->startOfDay(); $day->lte($monday->addDays(4)); $day = $day->addDay()) {
+        for ($day = $now->startOfDay(); $day->lte($monday->addDays(6)); $day = $day->addDay()) {
             array_push($rows, ...$this->needs($day, $calendar, $day->isSameDay($now)));
         }
 
@@ -243,23 +239,72 @@ final class ScreenBuilder
 
     /**
      * Evenings, weekends and holidays: what the next school day needs if that
-     * is tomorrow, otherwise when school is back.
+     * is tomorrow, otherwise when school is back. Anything on today or tomorrow
+     * shows even when there is no school.
      */
     private function outOfHours(CarbonImmutable $now, SchoolCalendar $calendar, CarbonImmutable $from, ?CarbonImmutable $change = null, ?int $longest = null): array
     {
         $next = $calendar->nextSchoolDay($from);
         $midnight = $now->startOfDay()->addDay();
         $refresh = $this->sleepUntil($now, $change ?? $midnight, $longest ?? 3600);
+        $schoolTomorrow = $next?->isSameDay($midnight) ?? false;
+        $extra = $this->daysOff($now, $calendar, $next, $schoolTomorrow);
+
+        if ($extra !== null) {
+            return $this->screen($now, 'day', $extra['heading'], $extra['subheading'], [
+                'rows' => $extra['rows'],
+                'message' => $extra['message'],
+                'footer' => $schoolTomorrow ? $this->travelStarts('First', $calendar->plan($next)->firstTravel()) : null,
+            ], $refresh);
+        }
 
         if ($next === null) {
             return $this->screen($now, 'idle', 'No school', 'Add the next term dates on the website.', refresh: $refresh);
         }
 
-        if ($next->isSameDay($midnight)) {
+        if ($schoolTomorrow) {
             return $this->day($now, $next, 'Tomorrow', $this->travelStarts('First', $calendar->plan($next)->firstTravel()), $refresh);
         }
 
         return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), refresh: $refresh);
+    }
+
+    /**
+     * What is on today or tomorrow that the usual out of hours screens leave
+     * out, or null when they say it all. After school that is only what is still
+     * to come today. A closure is not something to remember.
+     *
+     * @return array{heading: string, subheading: string, rows: list<array>, message: ?string}|null
+     */
+    private function daysOff(CarbonImmutable $now, SchoolCalendar $calendar, ?CarbonImmutable $next, bool $schoolTomorrow): ?array
+    {
+        $tomorrow = $now->startOfDay()->addDay();
+        $schoolToday = $calendar->isSchoolDay($now);
+        $notClosures = fn (array $rows) => array_values(array_filter($rows, fn (array $row) => $row['style'] !== 'alert'));
+        $today = $notClosures($this->needs($now, $calendar, true, $schoolToday ? $now->format('H:i') : null));
+        $coming = $this->needs($tomorrow, $calendar, false);
+        $coming = $schoolTomorrow ? $coming : $notClosures($coming);
+
+        if ($today === [] && ($schoolTomorrow || $coming === [])) {
+            return null;
+        }
+
+        [$heading, $subheading] = match (true) {
+            $today === [] => ['Tomorrow', $tomorrow->format('l j F')],
+            $coming === [] && ! $schoolTomorrow => ['Today', $now->format('l j F')],
+            default => ['Today and tomorrow', $now->format('D j M')],
+        };
+
+        return [
+            'heading' => $heading,
+            'subheading' => $subheading,
+            'rows' => [...$today, ...$coming],
+            'message' => match (true) {
+                $schoolTomorrow => null,
+                $next === null => 'No school. Add the next term dates on the website.',
+                default => ($schoolToday ? 'No school tomorrow.' : 'No school.').' Back '.$next->format('l j F').'.',
+            },
+        ];
     }
 
     private function day(CarbonImmutable $now, CarbonImmutable $day, string $heading, ?string $footer, int $refresh, ?array $weather = null): array
@@ -286,15 +331,18 @@ final class ScreenBuilder
     /**
      * What one day asks for, with an early finish first.
      *
+     * @param  ?string  $after  a time, to leave out what is before it and what has no time
      * @return list<array{label: string, text: string, detail: ?string, style: string}>
      */
-    private function needs(CarbonImmutable $day, SchoolCalendar $calendar, bool $today): array
+    private function needs(CarbonImmutable $day, SchoolCalendar $calendar, bool $today, ?string $after = null): array
     {
         $label = $day->format('D j');
+        $schoolDay = $calendar->isSchoolDay($day);
+        $reminders = array_map(fn (array $reminder) => $reminder + ['kind' => 'event', 'detail' => null], $this->reminders->on($day, $schoolDay));
         $rows = [];
 
-        foreach ($this->store->events() as $event) {
-            if ($event['date'] !== $day->format('Y-m-d')) {
+        foreach ([...$this->store->events(), ...$reminders] as $event) {
+            if (($event['date'] ?? $day->format('Y-m-d')) !== $day->format('Y-m-d') || ($after !== null && $event['time'] <= $after)) {
                 continue;
             }
 
@@ -303,7 +351,7 @@ final class ScreenBuilder
             $rows[] = ['label' => $label, 'text' => $text, 'detail' => $event['detail'], 'style' => $style];
         }
 
-        if ($calendar->isSchoolDay($day)) {
+        if ($schoolDay && $after === null) {
             foreach ($this->store->remindersOn($day) as $rule) {
                 $rows[] = ['label' => $label, 'text' => $rule['title'], 'detail' => null, 'style' => $today ? 'bold' : 'plain'];
             }

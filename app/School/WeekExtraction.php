@@ -136,7 +136,10 @@ final class WeekExtraction
         return array_slice(array_filter(is_array($rows) ? $rows : [], is_array(...)), 0, 40);
     }
 
-    private static function text(mixed $value, int $limit): ?string
+    /**
+     * One line of plain text for the screen, or null when there is none.
+     */
+    public static function text(mixed $value, int $limit): ?string
     {
         if (! is_string($value) || trim($value) === '') {
             return null;

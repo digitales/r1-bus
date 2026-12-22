@@ -17,7 +17,7 @@ final readonly class DayPlan
     /**
      * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable, view: ReaderView, stop: ?string, journey?: ?string, moved?: bool}>  $blocks
      */
-    public function __construct(array $blocks)
+    public function __construct(array $blocks, private bool $school = true)
     {
         uasort($blocks, fn (array $a, array $b) => $a['start'] <=> $b['start']);
 
@@ -125,10 +125,15 @@ final readonly class DayPlan
 
     /**
      * Before the first trip the day ahead matters most, between trips the week
-     * does, and after the last one the next school day.
+     * does, and after the last one the next school day. That is also all there
+     * is to say on a day off.
      */
     private function fillerAt(CarbonImmutable $time): ReaderView
     {
+        if (! $this->school) {
+            return ReaderView::Tomorrow;
+        }
+
         $trips = array_filter($this->blocks, fn (array $block) => $block['view']->isTravel()) ?: $this->blocks;
         $ahead = array_filter($trips, fn (array $block) => $block['start']->gt($time));
 
