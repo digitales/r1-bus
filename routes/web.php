@@ -33,5 +33,7 @@ Route::middleware('auth')->group(function () {
     Route::view('/admin/preview', 'reader-preview')->name('reader.preview');
     Route::get('/admin/reader/app', ReaderAppController::class)->name('reader.app');
     Route::view('/admin/r1', 'r1-settings')->name('r1');
+    Route::view('/admin/r1/preview', 'r1-preview')->name('r1.preview');
+    Route::get('/admin/r1/arrivals/{at?}', [DeviceController::class, 'preview'])->name('r1.preview.arrivals');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });

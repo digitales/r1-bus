@@ -1,4 +1,4 @@
-<div class="space-y-12">
+<div class="space-y-12" @if ($live) wire:poll.60s.visible @endif>
     @if ($todo)
         <ul role="list" class="divide-y divide-amber-900/10 rounded-lg bg-amber-50 px-4 text-base/6 text-amber-950 sm:text-sm/6">
             @foreach ($todo as $item)
@@ -12,18 +12,18 @@
         <x-banner>All set. Nothing needs you.</x-banner>
     @endif
 
-    <x-section title="On the screens now" hint="These are live. The X4 Pro updates here every minute, and you can tap the R1 to use it.">
-        <div class="grid items-end gap-x-12 gap-y-10 sm:grid-cols-2">
-            <figure>
-                <div class="max-w-64"><livewire:reader-preview /></div>
-                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Xteink X4 Pro</figcaption>
-            </figure>
-            <figure>
-                <div class="w-[282px] max-w-full overflow-hidden rounded-3xl bg-rabbit p-5">
-                    <iframe src="{{ $r1Url }}" title="The R1 now" width="240" height="282" loading="lazy" class="rounded-lg bg-black"></iframe>
-                </div>
-                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Rabbit R1</figcaption>
-            </figure>
+    <x-section :title="$live ? 'On the screens now' : 'On the screens, '.$at->format('l j F Y, H:i')" hint="Pick a date and time to see what both screens would show then. You can tap the R1 to use it.">
+        <x-moment-picker :at="$at" :live="$live" />
+        <div class="mt-8 grid items-start gap-x-12 gap-y-10 sm:grid-cols-2" wire:loading.class="opacity-60" wire:target="show,step,now">
+            @php($moment = $live ? null : $at->format('Y-m-d H:i'))
+            <div>
+                <h3 class="mb-4 flex items-center justify-between gap-4 text-base/6 font-medium sm:text-sm/6">Xteink X4 Pro <x-button :href="route('reader.preview', $live ? [] : ['date' => $date, 'time' => $time])">Open preview</x-button></h3>
+                <div class="max-w-64"><livewire:reader-preview :$moment :key="'reader-'.($moment ?? 'now')" /></div>
+            </div>
+            <div>
+                <h3 class="mb-4 flex items-center justify-between gap-4 text-base/6 font-medium sm:text-sm/6">Rabbit R1 <x-button :href="route('r1.preview', $live ? [] : ['date' => $date, 'time' => $time])">Open preview</x-button></h3>
+                <x-r1-moment :at="$at" :live="$live" />
+            </div>
         </div>
     </x-section>
 
