@@ -31,9 +31,8 @@
         .mono { font-family: ui-monospace, monospace; font-size: 13px; }
         .quote { margin: 0 0 8px; font-size: 14px; }
         .email { white-space: pre-wrap; font-size: 14px; }
-        .lines { white-space: pre-wrap; }
         label { display: block; margin: 12px 0 4px; font-weight: 600; }
-        button { padding: 10px 14px; border: 0; border-radius: 6px; background: #18181b; color: #fff; font-size: 15px; cursor: pointer; }
+        button, a.button { padding: 10px 14px; border: 0; border-radius: 6px; background: #18181b; color: #fff; font-size: 15px; font-family: inherit; text-decoration: none; cursor: pointer; }
         button.plain { background: #e4e4e7; color: #18181b; }
         ul.choices { list-style: none; margin: 12px 0 0; padding: 0; }
         ul.choices li { margin-bottom: 6px; }

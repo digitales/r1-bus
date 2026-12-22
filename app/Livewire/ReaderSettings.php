@@ -51,11 +51,9 @@ class ReaderSettings extends Component
         $store->regenerateReaderToken();
     }
 
-    public function render(SchoolStore $store): View
+    public function render(): View
     {
-        return view('livewire.reader-settings', [
-            'readerFile' => 'url='.route('reader.screen')."\ntoken=".$store->readerToken(),
-        ]);
+        return view('livewire.reader-settings');
     }
 
     private function pretty(array $settings): string

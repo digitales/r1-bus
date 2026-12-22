@@ -239,7 +239,7 @@ it('escapes email text on the page', function () {
 
 it('keeps the reader page behind the login', function () {
     $this->get('/admin/reader')->assertRedirect('/login');
-    $this->actingAs(makeAdmin())->get('/admin/reader')->assertOk()->assertSee('howsmycommute.txt');
+    $this->actingAs(makeAdmin())->get('/admin/reader')->assertOk()->assertSee('Download the app');
 });
 
 it('saves settings only when they make sense', function () {
