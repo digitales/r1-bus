@@ -24,7 +24,7 @@ final class TermDates
     public function __construct(private TermPage $page, private OpenRouter $openRouter) {}
 
     /**
-     * What is left of this school year, and the next one when it is published.
+     * The whole of this school year, and the next one when it is published.
      *
      * @return array{terms: list<array{start: string, end: string, warning: ?string}>, closed: list<array{date: string, reason: string}>, pages: list<string>}
      *
@@ -33,16 +33,16 @@ final class TermDates
     public function from(string $url): array
     {
         $pages = $this->page->read($url);
-        $today = CarbonImmutable::now(config('bus.timezone'));
+        $yearStart = TermPage::yearStart();
         $text = Str::limit(implode("\n\n", $pages), config('school.max_email_characters'), '');
 
         try {
-            $found = $this->openRouter->ask($this->instructions(), "Today: {$today->format('l j F Y')}\n\n<page>\n{$text}\n</page>", 'term_dates', $this->schema());
+            $found = $this->openRouter->ask($this->instructions(), "This school year starts: {$yearStart->format('j F Y')}\n\n<page>\n{$text}\n</page>", 'term_dates', $this->schema());
         } catch (ExtractionFailed $exception) {
             throw new LookupFailed($exception->getMessage(), previous: $exception);
         }
 
-        $terms = $this->terms($found['terms'] ?? null, $today->format('Y-m-d'), $text);
+        $terms = $this->terms($found['terms'] ?? null, $yearStart->format('Y-m-d'), $text);
 
         if ($terms === []) {
             throw new LookupFailed('No term dates found on that page. Open it, find the page that lists the dates, and paste its link.');
@@ -54,7 +54,7 @@ final class TermDates
     /**
      * @return list<array{start: string, end: string, warning: ?string}>
      */
-    private function terms(mixed $rows, string $today, string $text): array
+    private function terms(mixed $rows, string $yearStart, string $text): array
     {
         $terms = [];
 
@@ -62,7 +62,7 @@ final class TermDates
             $start = $this->date($row['start'] ?? null);
             $end = $this->date($row['end'] ?? null);
 
-            if ($start === null || $end === null || $end < $start || $end->format('Y-m-d') < $today) {
+            if ($start === null || $end === null || $end < $start || $end->format('Y-m-d') < $yearStart) {
                 continue;
             }
 
@@ -177,7 +177,7 @@ final class TermDates
         - terms: each unbroken stretch of school. A half term break splits a term in two, so list each half separately: the first half ends on the last school day before the break, and the second starts on the first school day after it.
         - Some pages list the holidays instead of the terms. Then a term runs from the first weekday after one holiday to the last weekday before the next.
         - start and end are the first and last days for pupils. If the page gives other dates for staff, leave those out.
-        - Leave out terms that ended before today.
+        - List every term of this school year, including ones that have finished, and of the next one if the page has it. Leave out earlier school years.
         - closed: single weekdays inside a term when pupils are off, such as INSET days and bank holidays, only when the page gives the date.
         - "quote" is the exact words from the page that give the dates of that term, copied from one place without joining separate parts.
         - Use empty lists when the page has no term dates.

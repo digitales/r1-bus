@@ -43,6 +43,16 @@ final class TermPage
     }
 
     /**
+     * The 1 August before this school year's first term.
+     */
+    public static function yearStart(): CarbonImmutable
+    {
+        $now = CarbonImmutable::now(config('bus.timezone'));
+
+        return $now->setDate($now->month >= 8 ? $now->year : $now->year - 1, 8, 1)->startOfDay();
+    }
+
+    /**
      * Null when the address holds something other than a web page.
      */
     private function fetch(string $url): ?HTMLDocument
@@ -74,8 +84,7 @@ final class TermPage
      */
     private function yearLinks(HTMLDocument $document, string $url): array
     {
-        $now = CarbonImmutable::now(config('bus.timezone'));
-        $year = $now->month >= 8 ? $now->year : $now->year - 1;
+        $year = self::yearStart()->year;
         $base = new Uri($url);
         $links = [];
 

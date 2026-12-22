@@ -42,13 +42,14 @@ function fakeSites(array $overrides = []): void
             <li><a href="term-dates/this-year">Term dates 2026 to 2027</a></li>
             <li><a href="/schools/term-dates/2027%20to%202028">Next year</a></li>
             <li><a href="https://elsewhere.test/2026-2027">2026-2027</a></li></ul></main>'),
-        'https://www.council.test/schools/term-dates/this-year' => html('<main><h1>2026 to 2027</h1><table><tr><td>Term 3</td><td>Mon 4 Jan</td><td>Fri 12 Feb</td></tr></table>
+        'https://www.council.test/schools/term-dates/this-year' => html('<main><h1>2026 to 2027</h1><table><tr><td>Term 1</td><td>Wed 2 Sep</td><td>Fri 23 Oct</td></tr><tr><td>Term 3</td><td>Mon 4 Jan</td><td>Fri 12 Feb</td></tr></table>
             <p>Term 5: Monday 12 April to Friday 28 May</p></main>'),
         'https://www.council.test/schools/term-dates/2027%20to%202028' => html('<main>Not agreed yet</main>'),
         'openrouter.ai/*' => termAnswer([
             ['start' => '2027-04-12', 'end' => '2027-05-28', 'quote' => 'Monday 12 April to Friday 28 May'],
             ['start' => '2027-01-04', 'end' => '2027-02-12', 'quote' => 'Mon 4 Jan | Fri 12 Feb'],
-            ['start' => '2026-09-02', 'end' => '2026-10-23', 'quote' => 'x'],
+            ['start' => '2026-09-02', 'end' => '2026-10-23', 'quote' => 'Wed 2 Sep | Fri 23 Oct'],
+            ['start' => '2026-06-01', 'end' => '2026-07-21', 'quote' => 'last school year'],
             ['start' => '2027-02-30', 'end' => '2027-03-25', 'quote' => 'x'],
         ], [
             ['date' => '2027-01-22', 'reason' => 'INSET day'],
@@ -104,12 +105,13 @@ it('says when the register gives no address, or may have more schools', function
         ->assertSee('did not give an address');
 });
 
-it('finds the council page through GOV.UK and reads this year and next', function () {
+it('finds the council page through GOV.UK and reads all of this year and next', function () {
     fakeSites();
 
     lookupFor()->call('lookUp')
         ->assertSet('problem', null)
         ->assertSet('found.terms', [
+            ['start' => '2026-09-02', 'end' => '2026-10-23', 'warning' => null],
             ['start' => '2027-01-04', 'end' => '2027-02-12', 'warning' => null],
             ['start' => '2027-04-12', 'end' => '2027-05-28', 'warning' => null],
         ])
@@ -166,7 +168,7 @@ it('hands the dates to the settings form to be saved', function () {
 
     lookupFor()->call('lookUp')->call('useDates')
         ->assertDispatchedTo(SchoolDetails::class, 'term-dates-chosen',
-            terms: [['start' => '2027-01-04', 'end' => '2027-02-12'], ['start' => '2027-04-12', 'end' => '2027-05-28']],
+            terms: [['start' => '2026-09-02', 'end' => '2026-10-23'], ['start' => '2027-01-04', 'end' => '2027-02-12'], ['start' => '2027-04-12', 'end' => '2027-05-28']],
             closed: ['2027-01-22', '2027-05-03'])
         ->assertSee('press Save');
 });
