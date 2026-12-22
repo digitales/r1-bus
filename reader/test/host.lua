@@ -100,6 +100,12 @@ function M.new(opts)
       set_default = function() host.default = true end,
       clear_default = function() host.default = false end,
     },
+    base64 = { decode = function(_, s) return 'bytes of ' .. s end },
+    image = { decode = function(_, bytes)
+      host.decoded = (host.decoded or 0) + 1
+      if opts.bad_image then return nil, 'decode_failed' end
+      return { bytes = bytes, release = function() end }
+    end },
     invalidate = function() host.invalidated = true end,
   }
   if opts.net ~= false then
@@ -113,7 +119,7 @@ function M.new(opts)
   end
   host.ctx = ctx
   local g = {}
-  for _, name in ipairs({ 'clear', 'rect', 'text', 'line', 'circle' }) do
+  for _, name in ipairs({ 'clear', 'rect', 'text', 'line', 'circle', 'image' }) do
     g[name] = function(_, ...) host.drawn[#host.drawn + 1] = { name, ... } end
   end
   function host.draw()

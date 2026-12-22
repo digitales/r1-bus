@@ -107,11 +107,12 @@ final class ScreenBuilder
             }
         }
 
-        return $this->screen($now, 'week', 'Week of '.$monday->format('j M'), $settings->class, [
+        return $this->screen($now, 'week', 'Week of '.$monday->format('j F'), $settings->class, [
             'rows' => $rows,
             'topics' => $topics,
             'message' => $week === null ? 'No school email for this week yet.' : null,
             'footer' => 'Next buses '.$nextBuses->format('H:i'),
+            'source' => $topics === [] || empty($week['email_date']) ? null : 'Email of '.CarbonImmutable::createFromTimestamp($week['email_date'], config('bus.timezone'))->format('D j M'),
         ], $this->sleepUntil($now, $nextBuses));
     }
 
@@ -212,6 +213,7 @@ final class ScreenBuilder
             'topics' => [],
             'message' => null,
             'footer' => null,
+            'source' => null,
             'updated' => $this->clock(now()->getTimestamp()),
             'generated_at' => now()->getTimestamp(),
             'refresh_seconds' => $refresh,

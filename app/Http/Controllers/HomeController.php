@@ -32,7 +32,7 @@ class HomeController extends Controller
     ];
 
     private const WEEK = [
-        'heading' => 'Week of 11 Jan',
+        'heading' => 'Week of 11 January',
         'subheading' => 'Reception',
         'rows' => [
             ['label' => 'Thu 14', 'text' => 'PE kit', 'style' => 'bold'],
