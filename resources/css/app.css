@@ -179,8 +179,8 @@
         }
 
         &[data-view='buses'] {
-            background: var(--color-rose-100);
-            color: var(--color-rose-950);
+            background: var(--color-emerald-100);
+            color: var(--color-emerald-950);
         }
 
         &[data-view='trains'] {
