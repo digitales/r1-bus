@@ -55,7 +55,7 @@ it('counts the emails that are waiting', function () {
     app(SchoolStore::class)->saveEmail(['id' => 'b', 'status' => 'failed'] + $email);
 
     Livewire::test(Overview::class)
-        ->assertSee('1 school email to check before it goes on the reader')
+        ->assertSee('1 school email to check before it goes on the X4 Pro')
         ->assertSee('1 school email could not be read');
 });
 

@@ -4,7 +4,6 @@ use App\School\SchoolStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Testing\TestResponse;
 
 function extraction(array $overrides = []): array
 {
@@ -14,13 +13,6 @@ function extraction(array $overrides = []): array
 function schoolEvent(string $date, string $title, ?string $time = null, string $kind = 'event', ?string $detail = null): array
 {
     return ['date' => $date, 'title' => $title, 'time' => $time, 'detail' => $detail, 'kind' => $kind, 'quote' => null];
-}
-
-function screenAt(string $time): TestResponse
-{
-    test()->travelTo(CarbonImmutable::parse($time, 'Europe/London'));
-
-    return test()->withToken(app(SchoolStore::class)->readerToken())->getJson('/api/reader/screen');
 }
 
 beforeEach(function () {

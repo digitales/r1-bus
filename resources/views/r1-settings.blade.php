@@ -2,5 +2,5 @@
 @section('title', 'Rabbit R1')
 
 @section('content')
-    <livewire:stop-schedule-editor />
+    <livewire:r1-settings />
 @endsection

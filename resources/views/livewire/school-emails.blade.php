@@ -100,7 +100,7 @@
         </div>
     @else
         <div>
-            <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Forwarded emails arrive here. The AI reads each one, you check it, and what you approve goes on the reader.</p>
+            <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Forwarded emails arrive here. The AI reads each one, you check it, and what you approve goes on the X4 Pro.</p>
             <div class="mt-5 divide-y divide-neutral-950/5 border-y border-neutral-950/10">
                 @forelse ($emails as $item)
                     <div wire:key="email-{{ $item['id'] }}" class="py-4">
@@ -133,7 +133,7 @@
                             </div>
                         </div>
                         @if ($item['status'] === 'ignored')
-                            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">From {{ $item['from'] ?: 'an unknown address' }}, which is not an <a href="{{ route('reader') }}" class="font-medium text-neutral-950 underline">allowed sender</a>.</p>
+                            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">From {{ $item['from'] ?: 'an unknown address' }}, which is not an <a href="#senders" class="font-medium text-neutral-950 underline">allowed sender</a>.</p>
                             <details class="mt-2 text-base/6 sm:text-sm/6">
                                 <summary class="cursor-pointer font-medium">Show it</summary>
                                 <p class="mt-2 wrap-break-word whitespace-pre-wrap text-neutral-700">{{ $item['text'] }}</p>
@@ -164,7 +164,7 @@
         </x-section>
 
         @if ($events->isNotEmpty() || $weekly)
-            <x-section title="On the reader" hint="What you have approved so far. Removing something takes it off the reader at its next refresh.">
+            <x-section title="On the X4 Pro" hint="What you have approved so far. Removing something takes it off the X4 Pro at its next refresh.">
                 <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
                     @foreach ($events as $event)
                         <div class="flex items-center gap-4 py-1.5" wire:key="live-{{ $event['id'] }}">
@@ -183,5 +183,7 @@
                 </dl>
             </x-section>
         @endif
+
+        <livewire:school-senders />
     @endif
 </div>

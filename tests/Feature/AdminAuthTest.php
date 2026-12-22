@@ -10,7 +10,7 @@ it('sends guests from admin to the login page', function () {
 
 it('sends guests to the login page from every admin page', function (string $path) {
     $this->get($path)->assertRedirect('/login');
-})->with(['/admin/emails', '/admin/reader', '/admin/preview', '/admin/r1']);
+})->with(['/admin/emails', '/admin/school', '/admin/buses', '/admin/reader', '/admin/reader/layout', '/admin/reader/setup', '/admin/preview', '/admin/r1']);
 
 it('shows the login form', function () {
     $this->get('/login')->assertOk()->assertSee('Sign in');

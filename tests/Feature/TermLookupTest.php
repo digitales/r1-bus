@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\ReaderSettings;
+use App\Livewire\SchoolDetails;
 use App\Livewire\TermLookup;
 use App\School\SchoolStore;
 use Carbon\CarbonImmutable;
@@ -165,7 +165,7 @@ it('hands the dates to the settings form to be saved', function () {
     fakeSites();
 
     lookupFor()->call('lookUp')->call('useDates')
-        ->assertDispatchedTo(ReaderSettings::class, 'term-dates-chosen',
+        ->assertDispatchedTo(SchoolDetails::class, 'term-dates-chosen',
             terms: [['start' => '2027-01-04', 'end' => '2027-02-12'], ['start' => '2027-04-12', 'end' => '2027-05-28']],
             closed: ['2027-01-22', '2027-05-03'])
         ->assertSee('press Save');
@@ -178,7 +178,7 @@ it('replaces only the terms it covers and keeps days off', function () {
         ['start' => '2027-01-05', 'end' => '2027-02-12'],
     ]]));
 
-    $form = Livewire::test(ReaderSettings::class)
+    $form = Livewire::test(SchoolDetails::class)
         ->dispatch('term-dates-chosen', terms: [['start' => '2027-01-04', 'end' => '2027-02-12']], closed: ['2027-01-22'])
         ->assertSee('You have changes to save.');
 

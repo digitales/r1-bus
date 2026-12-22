@@ -2,7 +2,7 @@
 
 use App\Enums\ReaderView;
 use App\Exceptions\TrainsUnavailable;
-use App\Livewire\ReaderSettings;
+use App\Livewire\DayTimeline;
 use App\Livewire\ReaderTimeline;
 use App\Livewire\TrainJourneys;
 use App\School\SchoolStore;
@@ -241,7 +241,7 @@ it('puts a journey on the timeline', function () {
     app(SchoolStore::class)->saveSettings(schoolSettings());
     app(TrainStore::class)->add(journey());
 
-    $page = Livewire::test(ReaderSettings::class)
+    $page = Livewire::test(DayTimeline::class)
         ->call('addBlock', '17:00', '18:00')
         ->set('form.periods.4.view', 'trains')
         ->assertSee('Pick a journey')

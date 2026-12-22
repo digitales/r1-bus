@@ -20,7 +20,8 @@
 
         <main class="min-w-0 px-4 py-8 sm:px-6 lg:px-12 lg:py-10">
             <div class="mx-auto max-w-4xl">
-                <h1 class="font-display text-2xl font-semibold tracking-tight">@yield('title')</h1>
+                <h1 class="font-display text-2xl font-semibold tracking-tight">@yield('heading', View::yieldContent('title'))</h1>
+                @yield('tabs')
                 <div class="mt-8">@yield('content')</div>
             </div>
         </main>

@@ -128,7 +128,7 @@ class TermLookup extends Component
         $this->dispatch('term-dates-chosen',
             terms: array_map(fn (array $term) => ['start' => $term['start'], 'end' => $term['end']], $this->found['terms']),
             closed: array_column($this->found['closed'], 'date'),
-        )->to(ReaderSettings::class);
+        )->to(SchoolDetails::class);
 
         $this->found = null;
         $this->used = true;

@@ -39,7 +39,7 @@
                 @if ($changed)
                     <x-button variant="ghost" wire:click="startAgain">Back to the standard layout</x-button>
                 @endif
-                <p role="status" class="text-base/6 text-green-700 sm:text-sm/6">{{ $saved ? 'Saved. The reader uses this at its next refresh.' : '' }}</p>
+                <p role="status" class="text-base/6 text-green-700 sm:text-sm/6">{{ $saved ? 'Saved. The X4 Pro uses this at its next refresh.' : '' }}</p>
             </div>
         </div>
         <div class="w-full max-w-64">

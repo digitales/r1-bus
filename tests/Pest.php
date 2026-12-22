@@ -3,14 +3,18 @@
 use App\Data\Stop;
 use App\Enums\Direction;
 use App\Enums\Slot;
+use App\School\SchoolStore;
 use App\Services\BusStore;
 use App\Services\DeviceToken;
+use App\Services\StopList;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -44,24 +48,14 @@ function deviceUrl(string $path = ''): string
 }
 
 /**
- * Save a stop the way the admin page would.
+ * Add a stop and show it on the R1, the way the admin pages would.
  */
 function saveStop(Slot $slot, string $naptanId, string $name, Direction $direction = Direction::Outward): Stop
 {
-    $stop = new Stop($slot, $direction, $naptanId, $name, 'F', 'Holborn');
-    app(BusStore::class)->saveStop($stop);
+    $stops = app(StopList::class);
+    $stops->assign($slot, $direction, $stops->add(['naptan_id' => $naptanId, 'name' => $name, 'stop_letter' => 'F', 'towards' => 'Holborn']));
 
-    return $stop;
-}
-
-/**
- * Every saved stop, in slot then direction order.
- *
- * @return list<Stop>
- */
-function savedStops(): array
-{
-    return collect(app(BusStore::class)->stops())->flatten()->all();
+    return $stops->forR1($slot, $direction);
 }
 
 /**
@@ -125,4 +119,14 @@ function trainService(string $scheduled, string $expected, array $overrides = []
             ['locationName' => 'Ely', 'crs' => 'ELY', 'st' => '09:20', 'et' => 'On time'],
         ]]],
     ];
+}
+
+/**
+ * What the X4 Pro is told to show at this time in London.
+ */
+function screenAt(string $time): TestResponse
+{
+    test()->travelTo(CarbonImmutable::parse($time, 'Europe/London'));
+
+    return test()->withToken(app(SchoolStore::class)->readerToken())->getJson('/api/reader/screen');
 }

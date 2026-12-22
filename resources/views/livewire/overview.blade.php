@@ -12,11 +12,11 @@
         <x-banner>All set. Nothing needs you.</x-banner>
     @endif
 
-    <x-section title="On the screens now" hint="These are live. The reader updates here every minute, and you can tap the R1 to use it.">
+    <x-section title="On the screens now" hint="These are live. The X4 Pro updates here every minute, and you can tap the R1 to use it.">
         <div class="grid items-end gap-x-12 gap-y-10 sm:grid-cols-2">
             <figure>
                 <div class="max-w-64"><livewire:reader-preview /></div>
-                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Lock screen reader</figcaption>
+                <figcaption class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Xteink X4 Pro</figcaption>
             </figure>
             <figure>
                 <div class="w-[282px] max-w-full overflow-hidden rounded-3xl bg-rabbit p-5">
