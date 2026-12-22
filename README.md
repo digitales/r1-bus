@@ -221,7 +221,7 @@ Download and install it again after you replace the token or change the Lua file
 
 The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. Trains are drawn the same way. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
-In the open app the side buttons, a swipe, or Back and Next on the screen turn to the previous or next day. Days without school or anything on are skipped. "Today", the Back key or two minutes without a press returns to the live screen. The lock screen always shows the live screen, because the firmware gives it no key presses.
+In the open app the side buttons, a swipe, or Back and Next on the screen turn to the previous or next day. Days without school or anything on are skipped. Back goes as far as the first saved term, approved week or date, or reminder of your own, whichever is earliest. "Today", the Back key or two minutes without a press returns to the live screen. The lock screen always shows the live screen, because the firmware gives it no key presses.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 
