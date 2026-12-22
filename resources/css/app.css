@@ -179,13 +179,13 @@
         }
 
         &[data-view='buses'] {
-            background: var(--color-bus);
-            color: white;
+            background: var(--color-emerald-100);
+            color: var(--color-emerald-950);
         }
 
         &[data-view='trains'] {
-            background: var(--color-blue-800);
-            color: white;
+            background: var(--color-violet-100);
+            color: var(--color-violet-950);
         }
 
         &[aria-pressed='true'] {
