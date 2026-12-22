@@ -133,7 +133,7 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 | Between two bus or train blocks | The week: dates, book, phonics and maths |
 | Before the first bus or train block | What today needs |
 | After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
-| Weekends and holidays | When school is back, or trains inside a block marked for every day |
+| Weekends and holidays, and the evening before them | The next school day and the rest of its week, with anything on today or tomorrow first, or trains inside a block marked for every day |
 
 Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 

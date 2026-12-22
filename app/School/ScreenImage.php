@@ -83,7 +83,7 @@ final class ScreenImage
         $y = $this->header($screen['heading'], $idle ? '' : (string) $screen['subheading']);
 
         if ($idle) {
-            $this->paragraph(self::MARGIN, $y + 8, $screen['subheading'], 34, true, self::RIGHT - self::MARGIN, 4);
+            $y = $this->paragraph(self::MARGIN, $y + 8, $screen['subheading'], 34, true, self::RIGHT - self::MARGIN, 4) + 14;
         }
 
         if ($screen['message'] ?? null) {
