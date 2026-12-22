@@ -100,3 +100,29 @@ function schoolSettings(array $overrides = []): array
         'allowed_senders' => ['school.test', 'me@home.test'],
     ];
 }
+
+/**
+ * A National Rail departure board with only the fields the app reads.
+ */
+function trainBoard(array $services): array
+{
+    return ['generatedAt' => now()->toIso8601String(), 'locationName' => 'London Kings Cross', 'crs' => 'KGX', 'trainServices' => $services];
+}
+
+/**
+ * @param  array{0: string, 1: string}  $arrives  scheduled and expected at Cambridge
+ */
+function trainService(string $scheduled, string $expected, array $overrides = [], array $arrives = ['09:00', 'On time']): array
+{
+    return $overrides + [
+        'std' => $scheduled,
+        'etd' => $expected,
+        'platform' => '4',
+        'isCancelled' => false,
+        'destination' => [['locationName' => 'Ely', 'crs' => 'ELY']],
+        'subsequentCallingPoints' => [['callingPoint' => [
+            ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => $arrives[0], 'et' => $arrives[1]],
+            ['locationName' => 'Ely', 'crs' => 'ELY', 'st' => '09:20', 'et' => 'On time'],
+        ]]],
+    ];
+}

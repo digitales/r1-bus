@@ -4,7 +4,7 @@ Live TfL bus arrivals on a Rabbit R1, for the stops you wait at on the way out a
 
 The R1 loads one small web page, 240 by 282 pixels, served by this Laravel app. Inside a period the page asks the app for arrivals every 20 seconds. The app asks TfL, caches the answer, and sends back the next buses for the right stop.
 
-There is no database. The stops, the R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
+There is no database. The stops, the R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`, and the [train journeys](#train-times) are in `trains.json`.
 
 ## How it behaves
 
@@ -31,6 +31,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/admin` shows what needs doing, both screens as they are now, and the next school day.
 - `/admin/emails` is where school emails are checked and approved.
+- `/admin/trains` keeps the train journeys and shows their next departures.
 - `/admin/reader` and `/admin/r1` set up the two devices.
 
 `x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
@@ -197,6 +198,20 @@ Download and install it again after you replace the token or change the Lua file
 The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
+
+## Train times
+
+TfL has no live times for National Rail stations such as Blackheath, so these come from National Rail's Live Departure Board.
+
+1. [Register at the Rail Data Marketplace](https://raildata.org.uk/registerPartner) as an individual. Approval can take a few working days.
+2. [Subscribe to Live Departure Board](https://raildata.org.uk/dataProduct/P-d81d6eaf-8060-4467-a339-1c833e50cbbe/overview). It is free.
+3. Copy the Consumer key from the subscription's Specification tab and set `NATIONAL_RAIL_API_KEY` on the host.
+
+If that tab shows a different address from the one in `config/services.php`, set `NATIONAL_RAIL_BASE_URL` too, up to and including `LDBWS`.
+
+Add journeys at `/admin/trains`. Each one asks National Rail at most once every 45 seconds, for direct trains in the next two hours. Limits live in `config/trains.php`. If National Rail stops answering, the last good answer is used for up to 15 minutes and marked as old.
+
+The station names in `resources/data/` are under the Open Database License, see the README there.
 
 ## Change the R1 times
 
