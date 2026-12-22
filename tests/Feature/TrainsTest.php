@@ -254,3 +254,40 @@ it('puts a journey on the timeline', function () {
     expect(last(app(SchoolStore::class)->settings()->periods))->toMatchArray(['view' => ReaderView::Trains, 'stop' => null, 'journey' => 'kgx-cbg'])
         ->and(last($page->viewData('timeline')['blocks'])['label'])->toBe('To Cambridge');
 });
+
+it('shows only the trains marked for every day on days off', function (string $day, string $between) {
+    app(SchoolStore::class)->saveSettings(array_merge_recursive(trainPeriods(['every_day' => true]), ['periods' => [
+        ['start' => '09:00', 'end' => '09:30', 'view' => 'trains', 'journey' => 'kgx-cbg'],
+        ['start' => '10:00', 'end' => '10:30', 'stop' => 'out'],
+    ]]));
+    Http::fake(['api1.raildata.org.uk/*' => Http::response(trainBoard([]))]);
+
+    screenAt("{$day} 08:02")->assertJsonPath('heading', $between)->assertJsonPath('refresh_seconds', 1200);
+    screenAt("{$day} 08:30")->assertJsonPath('mode', 'trains')->assertJsonPath('heading', 'To Cambridge');
+    screenAt("{$day} 09:10")->assertJsonPath('heading', $between);
+    screenAt("{$day} 10:10")->assertJsonPath('heading', $between);
+
+    expect(Livewire::test(ReaderTimeline::class, ['date' => $day, 'time' => '12:00'])->viewData('moments'))->toBe([
+        ['time' => '07:00', 'label' => 'What is next'],
+        ['time' => '08:20', 'label' => 'To Cambridge'],
+        ['time' => '09:00', 'label' => 'What is next'],
+    ]);
+})->with([
+    'Saturday' => ['2026-10-03', 'No school'],
+    'Sunday' => ['2026-10-04', 'Tomorrow'],
+    'half term' => ['2026-10-28', 'No school'],
+    'after the last term' => ['2026-12-22', 'No school'],
+]);
+
+it('marks a train block for every day, and forgets that when it shows something else', function () {
+    app(SchoolStore::class)->saveSettings(trainPeriods());
+    $everyDay = fn () => app(SchoolStore::class)->settings()->periods[0]['every_day'];
+
+    $page = Livewire::test(DayTimeline::class)->set('selected', 0)->assertSee('Also on weekends and holidays')
+        ->set('form.periods.0.every_day', true)->assertSee('To Cambridge, every day')
+        ->call('save')->assertHasNoErrors();
+    expect($everyDay())->toBeTrue();
+
+    $page->set('form.periods.0.view', 'week')->assertDontSee('Also on weekends and holidays')->call('save')->assertHasNoErrors();
+    expect($everyDay())->toBeFalse();
+});

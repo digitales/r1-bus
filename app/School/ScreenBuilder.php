@@ -38,10 +38,6 @@ final class ScreenBuilder
         $calendar = new SchoolCalendar($settings, $this->store->events());
         $today = $now->startOfDay();
 
-        if (! $calendar->isSchoolDay($today)) {
-            return $this->outOfHours($now, $calendar, $today->addDay());
-        }
-
         $plan = $calendar->plan($today);
         $block = $plan->blockAt($now);
         $change = $plan->nextChange($now);
@@ -106,7 +102,7 @@ final class ScreenBuilder
                 $rows === [] => 'Nothing extra to bring or remember.',
                 default => null,
             },
-            'source' => $school ? $this->travelStarts('First', $calendar->plan($day)->firstTravel()) : null,
+            'source' => $this->travelStarts('First', $calendar->plan($day)->firstTravel()),
         ]);
     }
 
