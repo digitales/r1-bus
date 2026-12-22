@@ -194,7 +194,7 @@ Attachments are not read. The review page says when there were some.
 
 Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
-The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
+The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader`. See any date and time without the reader at `/admin/preview`. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 
 The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 

@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::view('/admin', 'admin')->name('admin');
     Route::view('/admin/emails', 'emails')->name('emails');
     Route::view('/admin/reader', 'reader')->name('reader');
+    Route::view('/admin/preview', 'reader-preview')->name('reader.preview');
     Route::get('/admin/reader/app', ReaderAppController::class)->name('reader.app');
     Route::view('/admin/r1', 'r1-stops')->name('r1.stops');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');

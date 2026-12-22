@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\School\ScreenLayout;
 use Illuminate\View\View;
 
 /**
@@ -31,23 +32,6 @@ class HomeController extends Controller
         ],
     ];
 
-    private const WEEK = [
-        'heading' => 'Week of 11 January',
-        'subheading' => 'Reception',
-        'rows' => [
-            ['label' => 'Thu 14', 'text' => 'PE kit', 'style' => 'bold'],
-            ['label' => 'Fri 15', 'text' => 'School finishes 13:45', 'style' => 'alert'],
-            ['label' => 'Fri 15', 'text' => 'Library books back', 'style' => 'plain'],
-        ],
-        'topics' => [
-            ['label' => 'Focus book', 'text' => 'The Gruffalo'],
-            ['label' => 'Phonics', 'text' => 'sh, ch, th', 'detail' => 'and tricky words'],
-            ['label' => 'Maths', 'text' => 'One more, one less'],
-        ],
-        'footer' => 'Next buses 14:30',
-        'updated' => '11:00',
-    ];
-
     public function __invoke(): View
     {
         return view('home', [
@@ -60,7 +44,7 @@ class HomeController extends Controller
                     'updated' => '07:30',
                 ]],
                 ['time' => '08:24', 'caption' => 'On the way out, the next buses from your stop.', 'screen' => self::OUT + ['updated' => '08:24']],
-                ['time' => '11:00', 'caption' => 'With no bus to catch, the school week takes over.', 'screen' => self::WEEK],
+                ['time' => '11:00', 'caption' => 'With no bus to catch, the school week takes over.', 'screen' => ScreenLayout::EXAMPLE],
                 ['time' => '15:20', 'caption' => 'After pick-up, the buses back.', 'screen' => self::BACK + ['updated' => '15:20']],
                 ['time' => '18:00', 'caption' => 'In the evening, a head start on tomorrow.', 'screen' => [
                     'heading' => 'Tomorrow',
@@ -75,7 +59,7 @@ class HomeController extends Controller
             ],
             'startsOn' => 1,
             'bus' => self::OUT,
-            'week' => self::WEEK,
+            'week' => ScreenLayout::EXAMPLE,
         ]);
     }
 }

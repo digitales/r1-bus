@@ -37,6 +37,16 @@ final class SchoolStore
         $this->json->write(fn (array $data) => ['settings' => $settings] + $data);
     }
 
+    public function layout(): ScreenLayout
+    {
+        return ScreenLayout::from($this->json->read()['layout'] ?? null);
+    }
+
+    public function saveLayout(ScreenLayout $layout): void
+    {
+        $this->json->write(fn (array $data) => ['layout' => $layout->modules] + $data);
+    }
+
     public function readerToken(): string
     {
         return $this->json->read()['reader_token'] ?? $this->regenerateReaderToken();
