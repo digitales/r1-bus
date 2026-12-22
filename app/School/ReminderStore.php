@@ -68,6 +68,16 @@ final class ReminderStore
     }
 
     /**
+     * The days one-off reminders are for and weekly ones began.
+     *
+     * @return list<string>
+     */
+    public function dates(): array
+    {
+        return array_map(fn (array $reminder) => $reminder['date'] ?? $reminder['from'], $this->all());
+    }
+
+    /**
      * Exactly one of $date and $weekday is given. With an id, this replaces that
      * reminder from today on.
      */

@@ -1,5 +1,6 @@
 <?php
 
+use App\School\ReminderStore;
 use App\School\SchoolStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
@@ -269,6 +270,31 @@ it('goes through today even when there is no school', function () {
     screenAt('2026-10-28 11:00')->assertJsonPath('previous', '2026-10-23')->assertJsonPath('next', '2026-11-02');
     readerDay('2026-11-02')->assertJsonPath('previous', '2026-10-28');
     screenAt('2026-08-20 11:00')->assertJsonPath('previous', null)->assertJsonPath('next', '2026-09-02');
+});
+
+it('goes back past the first saved term to the first thing it knows', function () {
+    $book = ['text' => 'A made-up book', 'detail' => null, 'quote' => null];
+    app(SchoolStore::class)->publish(extraction([
+        'week_commencing' => '2026-06-15',
+        'book' => $book,
+        'events' => [schoolEvent('2026-06-19', 'Closed for repairs', null, 'closed'), schoolEvent('2026-07-03', 'Summer fair')],
+        'weekly' => [['weekday' => 'tuesday', 'title' => 'PE kit', 'detail' => null, 'quote' => null]],
+    ]), 'x');
+
+    // The live screen still goes by the saved terms.
+    screenAt('2026-08-20 11:00')->assertJsonPath('heading', 'No school')->assertJsonPath('previous', '2026-07-03');
+    readerDay('2026-07-03')->assertJsonPath('rows.0.text', 'Summer fair')->assertJsonPath('message', null)->assertJsonPath('previous', '2026-06-19');
+    readerDay('2026-06-19')->assertJsonPath('message', 'No school.')->assertJsonPath('topics', [])->assertJsonPath('previous', '2026-06-18');
+    readerDay('2026-06-16')->assertJsonPath('rows.0.text', 'PE kit')->assertJsonPath('topics.0.text', 'A made-up book')->assertJsonPath('next', '2026-06-17');
+    readerDay('2026-06-15')->assertJsonPath('message', 'Nothing extra to bring or remember.')->assertJsonPath('previous', null);
+});
+
+it('goes back to a reminder of your own and gives the year when it is another one', function () {
+    $this->travelTo(CarbonImmutable::parse('2025-11-05 10:00', 'Europe/London'));
+    app(ReminderStore::class)->save('Return the form', null, '2025-11-06', null, false);
+
+    screenAt('2026-08-20 11:00')->assertJsonPath('previous', '2025-11-06');
+    readerDay('2025-11-06')->assertJsonPath('subheading', '6 November 2025')->assertJsonPath('rows.0.text', 'Return the form')->assertJsonPath('previous', null);
 });
 
 it('shows another day with what it needs, that week\'s topics and its first buses', function () {

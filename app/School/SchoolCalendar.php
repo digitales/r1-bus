@@ -18,7 +18,7 @@ final readonly class SchoolCalendar
     {
         $date = $day->format('Y-m-d');
 
-        if ($day->isWeekend() || in_array($date, $this->settings->closed, true) || $this->eventOn($date, 'closed') !== null) {
+        if ($this->isClosed($day)) {
             return false;
         }
 
@@ -29,6 +29,16 @@ final readonly class SchoolCalendar
         }
 
         return false;
+    }
+
+    /**
+     * A weekend, a day off in the settings or a closure, in term or not.
+     */
+    public function isClosed(CarbonImmutable $day): bool
+    {
+        $date = $day->format('Y-m-d');
+
+        return $day->isWeekend() || in_array($date, $this->settings->closed, true) || $this->eventOn($date, 'closed') !== null;
     }
 
     /**
@@ -48,15 +58,28 @@ final readonly class SchoolCalendar
     }
 
     /**
+     * Whether no saved term says if this day was a school day, because it is
+     * before the first of them.
+     */
+    public function isBeforeTerms(CarbonImmutable $day): bool
+    {
+        $starts = array_column($this->settings->terms, 'start');
+
+        return $starts !== [] && $day->format('Y-m-d') < min($starts);
+    }
+
+    /**
      * The nearest day before and after $day that is worth looking at: a school
-     * day, a day with something on it, or today.
+     * day, a day with something on it, or today. The saved terms and $known say
+     * how far to look.
      *
+     * @param  list<string>  $known  dates outside the terms that may have something on them
      * @param  callable(CarbonImmutable): bool  $hasSomething
      * @return array{previous: ?CarbonImmutable, next: ?CarbonImmutable}
      */
-    public function neighbours(CarbonImmutable $day, CarbonImmutable $today, callable $hasSomething): array
+    public function neighbours(CarbonImmutable $day, CarbonImmutable $today, array $known, callable $hasSomething): array
     {
-        $dates = [...array_column($this->settings->terms, 'start'), ...array_column($this->settings->terms, 'end'), $today->format('Y-m-d')];
+        $dates = [...array_column($this->settings->terms, 'start'), ...array_column($this->settings->terms, 'end'), $today->format('Y-m-d'), ...$known];
         $worthwhile = fn (CarbonImmutable $day) => $day->isSameDay($today) || $this->isSchoolDay($day) || $hasSomething($day);
         $search = function (int $step) use ($day, $dates, $worthwhile) {
             for ($other = $day->addDays($step); $other->format('Y-m-d') >= min($dates) && $other->format('Y-m-d') <= max($dates); $other = $other->addDays($step)) {

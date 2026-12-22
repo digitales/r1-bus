@@ -79,26 +79,46 @@ final class ScreenBuilder
 
         $calendar = new SchoolCalendar($settings, $this->store->events());
         $screen = $day->isSameDay($today) ? $this->at($now) : $this->anotherDay($today, $day, $calendar);
+        $weeks = $this->store->weeks();
+        $events = array_column($this->store->events(), 'date');
+        // As far back as anything is known, even from before the saved terms.
+        $known = [...array_keys($weeks), ...$events, ...$this->reminders->dates()];
+        // Asked of every day in between, so it reads as little as it can.
+        $hasSomething = fn (CarbonImmutable $other) => in_array($other->format('Y-m-d'), $events, true)
+            || $this->wasSchoolDay($other, $today, $calendar, $weeks)
+            || $this->reminders->on($other, false) !== [];
 
         return $screen + ['day' => $day->format('Y-m-d')]
-            + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today, fn (CarbonImmutable $other) => $this->needs($other, $calendar, false) !== []));
+            + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today, $known, $hasSomething));
+    }
+
+    /**
+     * A weekday from before the saved terms, in a week the school wrote about.
+     * Only for looking back: the live screen goes by the saved terms alone.
+     */
+    private function wasSchoolDay(CarbonImmutable $day, CarbonImmutable $today, SchoolCalendar $calendar, array $weeks): bool
+    {
+        return $day->lt($today) && $calendar->isBeforeTerms($day) && ! $calendar->isClosed($day)
+            && isset($weeks[$day->startOfWeek()->format('Y-m-d')]);
     }
 
     private function anotherDay(CarbonImmutable $today, CarbonImmutable $day, SchoolCalendar $calendar): array
     {
-        $school = $calendar->isSchoolDay($day);
-        $rows = $this->needs($day, $calendar, false);
+        $school = $calendar->isSchoolDay($day) || $this->wasSchoolDay($day, $today, $calendar, $this->store->weeks());
+        $rows = $this->needs($day, $calendar, false, schoolDay: $school);
         $heading = match ((int) $today->diffInDays($day)) {
             1 => 'Tomorrow',
             -1 => 'Yesterday',
             default => $day->format('l'),
         };
 
-        return $this->screen($today, 'day', $heading, $day->format($heading === $day->format('l') ? 'j F' : 'l j F'), [
+        return $this->screen($today, 'day', $heading, $day->format(($heading === $day->format('l') ? 'j F' : 'l j F').($day->year === $today->year ? '' : ' Y')), [
             'rows' => $rows,
             'topics' => $school ? $this->topics($day) : [],
             'modules' => $this->store->layout()->shown(),
             'message' => match (true) {
+                // Nothing says whether there was school, so neither does this.
+                ! $school && $rows !== [] && $calendar->isBeforeTerms($day) && ! $calendar->isClosed($day) => null,
                 ! $school => 'No school.',
                 $rows === [] => 'Nothing extra to bring or remember.',
                 default => null,
@@ -327,12 +347,13 @@ final class ScreenBuilder
      * What one day asks for, with an early finish first.
      *
      * @param  ?string  $after  a time, to leave out what is before it and what has no time
+     * @param  ?bool  $schoolDay  when left out, the calendar decides
      * @return list<array{label: string, text: string, detail: ?string, style: string}>
      */
-    private function needs(CarbonImmutable $day, SchoolCalendar $calendar, bool $today, ?string $after = null): array
+    private function needs(CarbonImmutable $day, SchoolCalendar $calendar, bool $today, ?string $after = null, ?bool $schoolDay = null): array
     {
         $label = $day->format('D j');
-        $schoolDay = $calendar->isSchoolDay($day);
+        $schoolDay ??= $calendar->isSchoolDay($day);
         $reminders = array_map(fn (array $reminder) => $reminder + ['kind' => 'event', 'detail' => null], $this->reminders->on($day, $schoolDay));
         $rows = [];
 
