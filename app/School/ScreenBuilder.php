@@ -264,9 +264,10 @@ final class ScreenBuilder
     }
 
     /**
-     * Evenings, weekends and holidays: what the next school day needs if that
-     * is tomorrow, otherwise when school is back. Anything on today or tomorrow
-     * shows even when there is no school.
+     * Evenings, weekends and holidays. After a school day with another tomorrow
+     * it is what tomorrow needs. Otherwise it is the next school day and the rest
+     * of its week, so there is something to plan from. Anything on today or
+     * tomorrow comes first, even when there is no school.
      */
     private function outOfHours(CarbonImmutable $now, SchoolCalendar $calendar, CarbonImmutable $from, ?CarbonImmutable $change = null, ?int $longest = null): array
     {
@@ -276,23 +277,76 @@ final class ScreenBuilder
         $schoolTomorrow = $next?->isSameDay($midnight) ?? false;
         $extra = $this->daysOff($now, $calendar, $next, $schoolTomorrow);
 
+        if ($next === null) {
+            return $extra === null
+                ? $this->screen($now, 'idle', 'No school', 'Add the next term dates on the website.', refresh: $refresh)
+                : $this->screen($now, 'day', $extra['heading'], $extra['subheading'], ['rows' => $extra['rows'], 'message' => $extra['message']], $refresh);
+        }
+
+        $footer = $this->travelStarts('First', $calendar->plan($next)->firstTravel());
+        $wholeWeek = ! $schoolTomorrow || ! $calendar->isSchoolDay($now);
+
+        if ($extra === null && ! $wholeWeek) {
+            return $this->day($now, $next, 'Tomorrow', $footer, $refresh);
+        }
+
+        $week = $wholeWeek ? $this->restOfWeek($next, $calendar) : [];
+        $topics = $wholeWeek ? $this->topics($next) : [];
+        $modules = $wholeWeek ? $this->store->layout()->shown() : [];
+
         if ($extra !== null) {
+            // Tomorrow's are in both when there is school tomorrow.
+            $rows = [...$extra['rows'], ...array_filter($week, fn (array $row) => ! in_array($row, $extra['rows'], true))];
+
             return $this->screen($now, 'day', $extra['heading'], $extra['subheading'], [
-                'rows' => $extra['rows'],
+                'rows' => $rows,
+                'topics' => $topics,
+                'modules' => $modules,
                 'message' => $extra['message'],
-                'footer' => $schoolTomorrow ? $this->travelStarts('First', $calendar->plan($next)->firstTravel()) : null,
+                'footer' => $footer,
             ], $refresh);
         }
 
-        if ($next === null) {
-            return $this->screen($now, 'idle', 'No school', 'Add the next term dates on the website.', refresh: $refresh);
-        }
-
         if ($schoolTomorrow) {
-            return $this->day($now, $next, 'Tomorrow', $this->travelStarts('First', $calendar->plan($next)->firstTravel()), $refresh);
+            return $this->screen($now, 'day', 'Tomorrow', $next->format('l j F'), [
+                'rows' => $week,
+                'topics' => $topics,
+                'modules' => $modules,
+                'message' => $week === [] ? 'Nothing extra to bring or remember.' : null,
+                'footer' => $footer,
+            ], $refresh);
         }
 
-        return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), refresh: $refresh);
+        if ($week === [] && $topics === []) {
+            $known = isset($this->store->weeks()[$next->startOfWeek()->format('Y-m-d')]) || count($modules) <= 1;
+
+            return $this->screen($now, 'idle', 'No school', 'Back '.$next->format('l j F'), [
+                'message' => $known ? 'Nothing extra to bring or remember.' : 'No school email for that week yet. It shows here once one is approved.',
+                'footer' => $footer,
+            ], $refresh);
+        }
+
+        return $this->screen($now, 'day', 'Back '.$next->format('l'), $next->format('j F'), [
+            'rows' => $week,
+            'topics' => $topics,
+            'modules' => $modules,
+            'message' => 'No school until then.',
+            'footer' => $footer,
+        ], $refresh);
+    }
+
+    /**
+     * What $day and the days after it in the same week need.
+     */
+    private function restOfWeek(CarbonImmutable $day, SchoolCalendar $calendar): array
+    {
+        $rows = [];
+
+        for ($end = $day->endOfWeek(); $day->lte($end); $day = $day->addDay()) {
+            array_push($rows, ...$this->needs($day, $calendar, false));
+        }
+
+        return $rows;
     }
 
     /**

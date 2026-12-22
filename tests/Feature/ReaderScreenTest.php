@@ -66,6 +66,54 @@ it('says when school is back', function () {
     screenAt('2026-12-19 08:30')->assertJsonPath('subheading', 'Add the next term dates on the website.');
 });
 
+it('shows the next school day and its week on days off', function () {
+    screenAt('2026-10-28 08:30')
+        ->assertJsonPath('mode', 'idle')
+        ->assertJsonPath('message', 'No school email for that week yet. It shows here once one is approved.')
+        ->assertJsonPath('footer', 'First buses 08:20');
+
+    // Approved during the holiday.
+    app(SchoolStore::class)->publish(extraction([
+        'week_commencing' => '2026-11-02',
+        'book' => ['text' => 'A made-up book', 'detail' => null, 'quote' => null],
+        'events' => [schoolEvent('2026-11-04', 'Trip'), schoolEvent('2026-11-10', 'The week after')],
+        'weekly' => [['weekday' => 'monday', 'title' => 'PE kit', 'detail' => null, 'quote' => null]],
+    ]), 'x');
+
+    foreach (['2026-10-28 08:30', '2026-10-30 18:00', '2026-10-31 12:00'] as $dayOff) {
+        screenAt($dayOff)
+            ->assertJsonPath('mode', 'day')
+            ->assertJsonPath('heading', 'Back Monday')
+            ->assertJsonPath('subheading', '2 November')
+            ->assertJsonPath('message', 'No school until then.')
+            ->assertJsonPath('topics.0.text', 'A made-up book')
+            ->assertJsonCount(2, 'rows')
+            ->assertJsonPath('rows.0.label', 'Mon 2')
+            ->assertJsonPath('rows.1.text', 'Trip')
+            ->assertJsonPath('footer', 'First buses 08:20')
+            ->assertJsonPath('refresh_seconds', 3600);
+    }
+
+    screenAt('2026-11-01 12:00')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('topics.0.text', 'A made-up book')->assertJsonCount(2, 'rows');
+    // After an ordinary school day it is tomorrow alone.
+    screenAt('2026-11-03 18:00')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('topics', [])->assertJsonCount(1, 'rows');
+});
+
+it('puts your own reminders for a day off before the next school week', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-26 10:00', 'Europe/London'));
+    app(ReminderStore::class)->save('Dentist', '14:00', '2026-10-28', null, false);
+    app(ReminderStore::class)->save('Swimming', null, '2026-11-02', null, false);
+
+    screenAt('2026-10-28 08:30')
+        ->assertJsonPath('heading', 'Today')
+        ->assertJsonPath('message', 'No school. Back Monday 2 November.')
+        ->assertJsonPath('rows.0.text', 'Dentist 14:00')
+        ->assertJsonPath('rows.1.label', 'Mon 2');
+    // Tomorrow's reminder is in both lists, and shows once.
+    app(ReminderStore::class)->save('Party', null, '2026-11-01', null, false);
+    screenAt('2026-11-01 08:30')->assertJsonPath('heading', 'Today and tomorrow')->assertJsonCount(2, 'rows');
+});
+
 it('shows only the routes asked for, soonest first', function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-05 08:30:00', 'Europe/London'));
     Http::swap(new Factory);
