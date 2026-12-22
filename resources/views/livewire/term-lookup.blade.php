@@ -1,6 +1,5 @@
-@php($day = fn (string $date) => \Carbon\CarbonImmutable::parse($date)->format('D j M Y'))
 {{-- Sits inside the settings form, so Enter must not save that. --}}
-<div class="mb-8 max-w-xl rounded-lg p-4 ring-1 ring-neutral-950/10">
+<div class="mb-8 rounded-lg p-4 ring-1 ring-neutral-950/10">
     @if ($school === null)
         <label for="school-search" class="text-base/6 font-medium sm:text-sm/6">Look them up for your school</label>
         <div class="mt-1 flex items-center gap-2">
@@ -26,62 +25,45 @@
             @endif
         @endif
     @else
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <p class="min-w-0 text-base/6 sm:text-sm/6">
                 <span class="font-medium">{{ $school['name'] }}</span>
                 <span class="block text-neutral-600">{{ $school['address'] }}</span>
-                @if ($school['website'])
-                    <a href="{{ $school['website'] }}" target="_blank" rel="noreferrer" class="underline underline-offset-2">School website</a>
-                @endif
             </p>
-            <x-button variant="ghost" wire:click="forget">Change school</x-button>
+            <x-button icon="magnifying-glass" wire:click="lookUp" wire:loading.attr="disabled" wire:target="lookUp">
+                <span wire:loading.remove wire:target="lookUp">Look up term dates</span>
+                <span wire:loading wire:target="lookUp">Reading the page…</span>
+            </x-button>
         </div>
-        <div class="mt-4">
-            <label for="term-page" class="text-base/6 font-medium sm:text-sm/6">Page to read</label>
-            <input id="term-page" type="url" name="term-page" wire:model="page" wire:keydown.enter.prevent="lookUp" placeholder="The council's page, found through GOV.UK" class="control mt-1">
-            <p class="mt-1 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Academies, free schools and faith schools can set their own dates, and only the school lists its INSET days. Paste a link to its own term dates page to use that instead.</p>
-        </div>
-        <x-button class="mt-4" icon="magnifying-glass" wire:click="lookUp" wire:loading.attr="disabled" wire:target="lookUp">
-            <span wire:loading.remove wire:target="lookUp">Look up term dates</span>
-            <span wire:loading wire:target="lookUp">Reading the page…</span>
-        </x-button>
+        <details class="mt-2 text-base/6 sm:text-sm/6" wire:ignore.self @if ($page !== '') open @endif>
+            <summary class="w-fit cursor-pointer text-neutral-600">Use the school's own page, or change school</summary>
+            <div class="mt-3">
+                <label for="term-page" class="font-medium">Page to read</label>
+                <input id="term-page" type="url" name="term-page" wire:model="page" wire:keydown.enter.prevent="lookUp" placeholder="The council's page, found through GOV.UK" class="control mt-1">
+                <p class="mt-1 text-pretty text-neutral-600">Academies, free schools and faith schools can set their own dates, and only the school lists its INSET days. Paste a link to its own term dates page to use that instead.</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @if ($school['website'])
+                        <x-button :href="$school['website']" target="_blank" rel="noreferrer">Open the school's website</x-button>
+                    @endif
+                    <x-button wire:click="forget">Change school</x-button>
+                </div>
+            </div>
+        </details>
     @endif
 
     @if ($problem)
         <x-banner kind="error" class="mt-4">{{ $problem }}</x-banner>
     @endif
 
-    @if ($used)
-        <x-banner class="mt-4">Added below. Check them, then press Save.</x-banner>
-    @endif
-
     @if ($found)
-        <div class="mt-5 border-t border-neutral-950/10 pt-4 text-base/6 sm:text-sm/6" role="status">
-            <p class="font-medium">Found these dates</p>
-            <ul role="list" class="mt-2 space-y-1">
-                @foreach ($found['terms'] as $term)
-                    <li>
-                        <span class="tabular-nums">{{ $day($term['start']) }} to {{ $day($term['end']) }}</span>
-                        @if ($term['warning'])
-                            <span class="block text-amber-700">{{ $term['warning'] }}</span>
-                        @endif
-                    </li>
+        <div class="mt-4 border-t border-neutral-950/10 pt-4 text-base/6 sm:text-sm/6" role="status">
+            <p class="font-medium">Found {{ count($found['terms']) }} {{ Str::plural('term', count($found['terms'])) }} and {{ count($found['closed']) }} {{ Str::plural('day', count($found['closed'])) }} off</p>
+            <p class="text-neutral-600">They are on the calendar below. Check them, then press Save. Read from:</p>
+            <ul role="list" class="mt-1 space-y-1">
+                @foreach ($found['pages'] as $address)
+                    <li><a href="{{ $address }}" target="_blank" rel="noreferrer" class="wrap-anywhere underline underline-offset-2">{{ $address }}</a></li>
                 @endforeach
             </ul>
-            @if ($found['closed'])
-                <p class="mt-3 font-medium">Days off in term time</p>
-                <ul role="list" class="mt-2 space-y-1">
-                    @foreach ($found['closed'] as $off)
-                        <li><span class="tabular-nums">{{ $day($off['date']) }}</span> <span class="text-neutral-600">{{ $off['reason'] }}</span></li>
-                    @endforeach
-                </ul>
-            @endif
-            <p class="mt-3 text-neutral-600">Read from
-                @foreach ($found['pages'] as $address)
-                    <a href="{{ $address }}" target="_blank" rel="noreferrer" class="wrap-anywhere underline underline-offset-2">{{ $address }}</a>{{ $loop->last ? '.' : ($loop->remaining === 1 ? ' and' : ',') }}
-                @endforeach
-            </p>
-            <x-button variant="primary" class="mt-4" wire:click="useDates">Use these dates</x-button>
         </div>
     @endif
 </div>

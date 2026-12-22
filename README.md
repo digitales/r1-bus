@@ -177,7 +177,7 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 
 ### Term dates
 
-"Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. Nothing changes until you press Save.
+"Look them up for your school" on the same page finds the school on the [Department for Education's register](https://get-information-schools.service.gov.uk), asks GOV.UK which council page lists its term dates, and has the OpenRouter model read that page. Bank holidays come from GOV.UK. The dates go onto a calendar of the school year on that page, where pressing a school day makes it a day off. Nothing changes until you press Save.
 
 There is no national list of term dates, and academies, free schools and faith schools can set their own. For those, or for INSET days, paste a link to the school's own page. It works for schools in England, and cannot read PDFs. The chosen school is kept in `school.json`.
 

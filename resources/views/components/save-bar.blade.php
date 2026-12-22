@@ -11,4 +11,5 @@
             <p class="text-neutral-600">You have changes to save.</p>
         @endif
     </div>
+    {{ $slot }}
 </div>

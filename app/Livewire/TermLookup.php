@@ -11,8 +11,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Picks the school and looks its term dates up. The dates go into the settings
- * form around this, which is where they are checked and saved.
+ * Picks the school and looks its term dates up. The dates go straight onto the
+ * calendar around this, which is where they are checked and saved.
  */
 class TermLookup extends Component
 {
@@ -37,8 +37,6 @@ class TermLookup extends Component
     public ?array $found = null;
 
     public ?string $problem = null;
-
-    public bool $used = false;
 
     public function mount(SchoolStore $store): void
     {
@@ -100,7 +98,7 @@ class TermLookup extends Component
 
     public function lookUp(SchoolStore $store, SchoolFinder $finder, TermDates $dates): void
     {
-        $this->reset('found', 'problem', 'used');
+        $this->reset('found', 'problem');
 
         if ($this->school === null) {
             return;
@@ -117,21 +115,7 @@ class TermLookup extends Component
         }
 
         $store->saveTermSource($this->school, $page !== '' ? $page : null);
-    }
-
-    public function useDates(): void
-    {
-        if ($this->found === null) {
-            return;
-        }
-
-        $this->dispatch('term-dates-chosen',
-            terms: array_map(fn (array $term) => ['start' => $term['start'], 'end' => $term['end']], $this->found['terms']),
-            closed: array_column($this->found['closed'], 'date'),
-        )->to(SchoolDetails::class);
-
-        $this->found = null;
-        $this->used = true;
+        $this->dispatch('term-dates-found', terms: $this->found['terms'], closed: array_column($this->found['closed'], 'date'))->to(SchoolDetails::class);
     }
 
     public function render(): View
