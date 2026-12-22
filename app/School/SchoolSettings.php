@@ -21,7 +21,7 @@ final readonly class SchoolSettings
      * @param  list<array{start: string, end: string}>  $terms
      * @param  list<string>  $closed
      * @param  array<string, array{naptan_id: string, name: string, letter: ?string, heading: string, routes: list<string>}>  $stops
-     * @param  list<array{start: string, end: string, view: ReaderView, stop: ?string, journey: ?string, follows_finish: bool, check_minutes: ?int}>  $periods
+     * @param  list<array{start: string, end: string, view: ReaderView, stop: ?string, journey: ?string, follows_finish: bool, every_day: bool, check_minutes: ?int}>  $periods
      * @param  list<string>  $allowedSenders
      */
     private function __construct(
@@ -55,6 +55,7 @@ final readonly class SchoolSettings
             'periods.*.stop' => ['nullable', 'string'],
             'periods.*.journey' => ['nullable', 'required_if:periods.*.view,trains', 'regex:/^[a-z]{3}-[a-z]{3}$/'],
             'periods.*.follows_finish' => ['boolean'],
+            'periods.*.every_day' => ['boolean'],
             'periods.*.check_minutes' => ['nullable', 'integer', Rule::in(self::CHECK_MINUTES)],
             'allowed_senders' => ['array', 'list'],
             'allowed_senders.*' => ['string', 'max:200'],
@@ -98,6 +99,8 @@ final readonly class SchoolSettings
             'stop' => $view === ReaderView::Buses ? $period['stop'] : null,
             'journey' => $view === ReaderView::Trains ? $period['journey'] : null,
             'follows_finish' => (bool) ($period['follows_finish'] ?? false),
+            // Everything else a block can show is about school.
+            'every_day' => $view === ReaderView::Trains && ($period['every_day'] ?? false),
             'check_minutes' => isset($period['check_minutes']) ? (int) $period['check_minutes'] : null,
         ], $data['periods']);
 

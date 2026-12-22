@@ -71,11 +71,14 @@ final readonly class SchoolCalendar
     }
 
     /**
-     * What shows when on a school day. When school finishes early, the periods
-     * marked follows_finish move by the same amount.
+     * What shows when. When school finishes early, the periods marked
+     * follows_finish move by the same amount. A day off has only the periods
+     * marked every_day.
      */
     public function plan(CarbonImmutable $day): DayPlan
     {
+        $school = $this->isSchoolDay($day);
+        $periods = $school ? $this->settings->periods : array_filter($this->settings->periods, fn (array $period) => $period['every_day']);
         $normal = $day->setTimeFromTimeString($this->settings->normalFinish);
         $finish = $this->eventOn($day->format('Y-m-d'), 'early_finish')['time'] ?? $this->settings->normalFinish;
         $shift = (int) $normal->diffInMinutes($day->setTimeFromTimeString($finish));
@@ -88,7 +91,7 @@ final readonly class SchoolCalendar
                 'end' => $day->setTimeFromTimeString($period['end'])->addMinutes($move),
                 'moved' => $move !== 0,
             ] + $period;
-        }, $this->settings->periods));
+        }, $periods), $school);
     }
 
     private function eventOn(string $date, string $kind): ?array

@@ -33,7 +33,7 @@ class ReaderTimeline extends Component
             'at' => $at,
             'live' => $this->isNow(),
             'screen' => $screens->at($at),
-            'moments' => $calendar?->isSchoolDay($day) ? $this->moments($calendar->plan($day), $day, $headings) : [],
+            'moments' => $calendar === null ? [] : $this->moments($calendar->plan($day), $day, $headings),
             'nextSchoolDay' => $calendar?->nextSchoolDay($day->addDay()),
         ]);
     }

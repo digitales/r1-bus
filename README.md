@@ -132,7 +132,7 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 | Between two bus or train blocks | The week: dates, book, phonics and maths |
 | Before the first bus or train block | What today needs |
 | After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
-| Weekends and holidays | When school is back |
+| Weekends and holidays | When school is back, or trains inside a block marked for every day |
 
 Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 
@@ -167,7 +167,7 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 ```
 
 - `routes` limits the buses the X4 Pro shows. Leave it empty for every route. The R1 always shows every route.
-- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`.
+- `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`, and with `every_day` they also show on weekends and holidays.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
 - `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
