@@ -47,6 +47,7 @@ final class WeekExtraction
             'weekly' => ['type' => 'array', 'items' => self::object([
                 'weekday' => ['type' => 'string', 'enum' => self::WEEKDAYS],
                 'title' => $string,
+                'last_day' => $nullable,
                 'quote' => $string,
             ])],
         ]);
@@ -102,6 +103,10 @@ final class WeekExtraction
                 $clean['weekly'][] = [
                     'weekday' => $rule['weekday'],
                     'title' => $title,
+                    // Only from the review form: the model is not asked for these two.
+                    'time' => self::time($rule['time'] ?? null),
+                    'detail' => self::text($rule['detail'] ?? null, 100),
+                    'last_day' => self::date($rule['last_day'] ?? null)?->format('Y-m-d'),
                     'quote' => self::text($rule['quote'] ?? null, 400),
                 ];
             }

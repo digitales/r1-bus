@@ -345,9 +345,10 @@ final class ScreenBuilder
         $label = $day->format('D j');
         $schoolDay = $calendar->isSchoolDay($day);
         $reminders = array_map(fn (array $reminder) => $reminder + ['kind' => 'event', 'detail' => null], $this->reminders->on($day, $schoolDay));
+        $weekly = array_map(fn (array $rule) => ['kind' => 'event'] + $rule + ['time' => null, 'detail' => null], $schoolDay ? $this->store->remindersOn($day) : []);
         $rows = [];
 
-        foreach ([...$this->store->events(), ...$reminders] as $event) {
+        foreach ([...$this->store->events(), ...$reminders, ...$weekly] as $event) {
             if (($event['date'] ?? $day->format('Y-m-d')) !== $day->format('Y-m-d') || ($after !== null && $event['time'] <= $after)) {
                 continue;
             }
@@ -355,12 +356,6 @@ final class ScreenBuilder
             $text = $event['time'] === null ? $event['title'] : $event['title'].' '.$event['time'];
             $style = $event['kind'] === 'event' ? ($today ? 'bold' : 'plain') : 'alert';
             $rows[] = ['label' => $label, 'text' => $text, 'detail' => $event['detail'], 'style' => $style];
-        }
-
-        if ($schoolDay && $after === null) {
-            foreach ($this->store->remindersOn($day) as $rule) {
-                $rows[] = ['label' => $label, 'text' => $rule['title'], 'detail' => null, 'style' => $today ? 'bold' : 'plain'];
-            }
         }
 
         usort($rows, fn (array $a, array $b) => ($b['style'] === 'alert') <=> ($a['style'] === 'alert'));

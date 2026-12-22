@@ -6,6 +6,9 @@ use App\School\SchoolInbox;
 use App\School\SchoolStore;
 use App\School\WeekExtraction;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -79,6 +82,9 @@ class SchoolEmails extends Component
         $this->reviewing = $id;
         $this->form = $email['extraction'];
 
+        // One read before weekly reminders had these.
+        $this->form['weekly'] = array_map(fn (array $rule) => $rule + ['time' => null, 'detail' => null, 'last_day' => null], $this->form['weekly']);
+
         foreach (WeekExtraction::TOPICS as $topic) {
             $this->form[$topic] ??= ['text' => '', 'detail' => '', 'quote' => null];
         }
@@ -93,6 +99,48 @@ class SchoolEmails extends Component
     public function addEvent(): void
     {
         $this->form['events'][] = ['date' => '', 'title' => '', 'time' => '', 'detail' => '', 'kind' => 'event', 'quote' => null];
+    }
+
+    /**
+     * Turn a date into a weekly reminder on the same weekday.
+     */
+    public function makeWeekly(int $index): void
+    {
+        $event = $this->form['events'][$index] ?? null;
+
+        if ($event === null) {
+            return;
+        }
+
+        $weekday = strtolower($this->parsed($event['date'])?->format('l') ?? '');
+        $this->form['weekly'][] = [
+            'weekday' => in_array($weekday, WeekExtraction::WEEKDAYS, true) ? $weekday : 'monday',
+            'last_day' => null,
+        ] + Arr::only($event, ['title', 'time', 'detail', 'quote']);
+        $this->dropRow('events', $index);
+    }
+
+    /**
+     * Turn a weekly reminder into one date: its day in the week the email is
+     * about, or the first one after it was sent.
+     */
+    public function makeOnce(SchoolStore $store, int $index): void
+    {
+        $rule = $this->form['weekly'][$index] ?? null;
+        $email = $this->reviewing === null ? null : $store->email($this->reviewing);
+
+        if ($rule === null || $email === null) {
+            return;
+        }
+
+        $from = $this->parsed($this->form['week_commencing'])
+            ?? CarbonImmutable::createFromTimestamp($email['sent_at'], config('bus.timezone'))->startOfDay()->addDay();
+        $offset = array_search($rule['weekday'], WeekExtraction::WEEKDAYS, true) + 1 - $from->dayOfWeekIso;
+        $this->form['events'][] = [
+            'date' => $from->addDays(($offset + 7) % 7)->format('Y-m-d'),
+            'kind' => 'event',
+        ] + Arr::only($rule, ['title', 'time', 'detail', 'quote']);
+        $this->dropRow('weekly', $index);
     }
 
     public function dropRow(string $list, int $index): void
@@ -115,6 +163,9 @@ class SchoolEmails extends Component
             'form.events.*.title' => ['required', 'string', 'max:60'],
             'form.events.*.time' => ['nullable', 'date_format:H:i', 'required_if:form.events.*.kind,early_finish'],
             'form.weekly.*.title' => ['required', 'string', 'max:60'],
+            'form.weekly.*.weekday' => [Rule::in(WeekExtraction::WEEKDAYS)],
+            'form.weekly.*.time' => ['nullable', 'date_format:H:i'],
+            'form.weekly.*.last_day' => ['nullable', 'date_format:Y-m-d'],
         ], [
             'form.events.*.time.required_if' => 'An early finish needs a time.',
         ], [
@@ -123,6 +174,9 @@ class SchoolEmails extends Component
             'form.events.*.title' => 'event title',
             'form.events.*.time' => 'event time',
             'form.weekly.*.title' => 'weekly reminder',
+            'form.weekly.*.weekday' => 'weekday',
+            'form.weekly.*.time' => 'weekly reminder time',
+            'form.weekly.*.last_day' => 'last day',
         ]);
 
         $extraction = WeekExtraction::clean($this->form);
@@ -164,6 +218,13 @@ class SchoolEmails extends Component
             'weekly' => $store->weekly(),
             'topics' => WeekExtraction::TOPICS,
         ]);
+    }
+
+    private function parsed(?string $date): ?CarbonImmutable
+    {
+        return Validator::make(['date' => $date], ['date' => 'required|date_format:Y-m-d'])->passes()
+            ? CarbonImmutable::parse($date, config('bus.timezone'))
+            : null;
     }
 
     private function today(): string

@@ -70,7 +70,7 @@ final readonly class SchoolHistory
             'items' => [
                 ...array_map(fn (array $event) => ['title' => $event['title'], 'time' => $event['time'], 'detail' => $event['detail'], 'kind' => $event['kind']], array_values($events)),
                 ...array_map(fn (array $own) => ['title' => $own['title'], 'time' => $own['time'], 'detail' => null, 'kind' => 'own'], $this->own->on($day, $school)),
-                ...array_map(fn (array $rule) => ['title' => $rule['title'], 'time' => null, 'detail' => null, 'kind' => 'weekly'], $reminders),
+                ...array_map(fn (array $rule) => ['title' => $rule['title'], 'time' => $rule['time'] ?? null, 'detail' => $rule['detail'] ?? null, 'kind' => 'weekly'], $reminders),
             ],
         ];
     }

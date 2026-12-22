@@ -137,3 +137,91 @@ it('links emails approved before this was kept', function () {
     app(SchoolStore::class)->pruneEmails();
     expect(app(SchoolStore::class)->sources()['a']['weeks'])->toBe(['2026-10-05']);
 });
+
+/**
+ * The titles shown on all of these days.
+ */
+function shownOn(string ...$dates): array
+{
+    return array_merge(...array_map(remindersOn(...), $dates));
+}
+
+it('keeps past weeks when an approved email is opened again and its weekly reminder changed', function () {
+    $rule = ['weekday' => 'wednesday', 'title' => 'Return book pack'];
+    approveEmail('a', '2026-10-02', ['weekly' => [$rule]]);
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 08:00', 'Europe/London'));
+
+    // Moved to Thursdays, and then given an end, on the same day.
+    approveEmail('a', '2026-10-02', ['weekly' => [['weekday' => 'thursday'] + $rule]]);
+    approveEmail('a', '2026-10-02', ['weekly' => [['weekday' => 'thursday', 'last_day' => '2026-10-22'] + $rule]]);
+
+    expect(remindersOn('2026-10-07'))->toBe(['Return book pack'])
+        ->and(shownOn('2026-10-08', '2026-10-14'))->toBe([])
+        ->and(remindersOn('2026-10-15'))->toBe(['Return book pack'])
+        ->and(remindersOn('2026-10-22'))->toBe(['Return book pack'])
+        ->and(remindersOn('2026-11-05'))->toBe([]);
+
+    // Extending it after it stopped does not fill in the weeks between.
+    $this->travelTo(CarbonImmutable::parse('2026-11-10 08:00', 'Europe/London'));
+    expect(app(SchoolStore::class)->weekly())->toBe([]);
+    approveEmail('a', '2026-10-02', ['weekly' => [['weekday' => 'thursday'] + $rule]]);
+    expect(remindersOn('2026-10-22'))->toBe(['Return book pack'])
+        ->and(remindersOn('2026-11-05'))->toBe([])
+        ->and(remindersOn('2026-11-12'))->toBe(['Return book pack']);
+});
+
+it('leaves a weekly reminder alone when the email is approved again without changing it', function () {
+    $extraction = ['weekly' => [['weekday' => 'wednesday', 'title' => 'Return book pack']]];
+    approveEmail('a', '2026-10-02', $extraction);
+    $before = app(SchoolStore::class)->weekly();
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 08:00', 'Europe/London'));
+    approveEmail('a', '2026-10-02', $extraction + ['events' => [['date' => '2026-10-20', 'title' => 'Trip']]]);
+
+    expect(app(SchoolStore::class)->weekly())->toBe($before)->and(remindersOn('2026-10-07'))->toBe(['Return book pack']);
+});
+
+it('corrects a weekly reminder outright on the day it was first approved', function () {
+    approveEmail('a', '2026-09-04', ['weekly' => [['weekday' => 'wednesday', 'title' => 'Return book pack']]]);
+    approveEmail('a', '2026-09-04', ['weekly' => [['weekday' => 'thursday', 'title' => 'Return book pack']]]);
+
+    expect(shownOn('2026-09-09', '2026-10-07'))->toBe([])->and(shownOn('2026-09-10', '2026-10-08'))->toHaveCount(2);
+});
+
+it('lets a later email end a weekly reminder, but not drop its end by staying silent', function () {
+    $rule = ['weekday' => 'wednesday', 'title' => 'Return book pack'];
+    approveEmail('a', '2026-10-02', ['weekly' => [$rule]]);
+    $this->travelTo(CarbonImmutable::parse('2026-10-09 08:00', 'Europe/London'));
+    approveEmail('b', '2026-10-09', ['weekly' => [['last_day' => '2026-10-14'] + $rule]]);
+    approveEmail('c', '2026-10-09', ['weekly' => [$rule]]);
+
+    expect(shownOn('2026-10-07', '2026-10-14', '2026-10-21'))->toHaveCount(2)->and(remindersOn('2026-10-21'))->toBe([]);
+
+    // Taking the end off again in the email that gave it.
+    approveEmail('b', '2026-10-09', ['weekly' => [$rule]]);
+    expect(shownOn('2026-10-07', '2026-10-14', '2026-10-21'))->toHaveCount(3);
+});
+
+it('keeps weekly reminders approved before last days were kept', function () {
+    approveEmail('a', '2026-10-02', ['weekly' => [['weekday' => 'wednesday', 'title' => 'Return book pack']]]);
+    $data = json_decode(Storage::disk('local')->get('school.json'), true);
+    unset($data['emails']['a']['approved_on']);
+
+    foreach (['time', 'detail', 'last_day'] as $key) {
+        unset($data['emails']['a']['extraction']['weekly'][0][$key], $data['weekly'][array_key_first($data['weekly'])][$key]);
+    }
+    Storage::disk('local')->put('school.json', json_encode($data));
+    cache()->flush();
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 08:00', 'Europe/London'));
+
+    Livewire::actingAs(makeAdmin())->test(SchoolEmails::class)
+        ->assertSee('Return book pack')
+        ->call('open', 'a')
+        ->set('form.weekly.0.weekday', 'friday')
+        ->set('form.weekly.0.last_day', '2026-10-23')
+        ->call('approve')->assertHasNoErrors()
+        ->assertSee('until Fri 23 Oct');
+    expect(remindersOn('2026-10-07'))->toBe(['Return book pack'])
+        ->and(remindersOn('2026-10-09'))->toBe([])
+        ->and(remindersOn('2026-10-16'))->toBe(['Return book pack'])
+        ->and(remindersOn('2026-10-21'))->toBe([]);
+});

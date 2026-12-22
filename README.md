@@ -183,13 +183,13 @@ There is no national list of term dates, and academies, free schools and faith s
 
 ### Your own reminders
 
-Reminders added at `/admin/reminders` show on the X4 Pro with the ones from school emails. A weekly one can keep to school days. One for a day off shows on that day and the evening before. They are kept in `reminders.json` on the private disk and are never sent to the model that reads the emails. Changing or removing a weekly one leaves the days before today as they were.
+Reminders added at `/admin/reminders` show on the X4 Pro with the ones from school emails. A weekly one can keep to school days and can have a last day. One for a day off shows on that day and the evening before. They are kept in `reminders.json` on the private disk and are never sent to the model that reads the emails. Changing or removing a weekly one leaves the days before today as they were.
 
 ### School emails
 
 A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
 
-Each approved email belongs to the week it describes and the weeks of its dates, not the week it arrived. An email with neither belongs to the week it was sent. What was approved, with the email's subject and sent date, is kept after the text is deleted and can be looked up at `/admin/weeks`. Removing a weekly reminder stops it from that day and leaves the days before as they were. Approving the same email again replaces what it added before.
+Each approved email belongs to the week it describes and the weeks of its dates, not the week it arrived. An email with neither belongs to the week it was sent. What was approved, with the email's subject and sent date, is kept after the text is deleted and can be looked up at `/admin/weeks`. Removing a weekly reminder stops it from that day and leaves the days before as they were. Approving the same email again replaces what it added before, except that changes to its weekly reminders start that day. While checking an email you can turn a date into a weekly reminder or back, change its weekday and give it a last day.
 
 Set these on the host:
 

@@ -163,3 +163,16 @@ it('draws them in the picture on every kind of day', function (string $time) {
 
     expect($screen['image'])->toBeString()->not->toBe(base64_encode($without));
 })->with(['the day itself' => '2026-10-06 07:00', 'the evening before' => '2026-10-05 19:00', 'the week' => '2026-10-05 10:00', 'a day off' => '2026-10-10 09:00']);
+
+it('stops a weekly reminder after its last day', function () {
+    $page = Livewire::actingAs(makeAdmin())->test(Reminders::class)
+        ->set(['title' => 'Swimming bag', 'repeats' => 'weekly', 'weekday' => 'monday', 'lastDay' => '2026-10-01'])
+        ->call('save')->assertHasErrors('lastDay')
+        ->set('lastDay', '2026-10-19')->call('save')->assertHasNoErrors()
+        ->assertSee('Until Mon 19 Oct 2026');
+    $page->call('edit', app(ReminderStore::class)->current()[0]['id'])->assertSet('lastDay', '2026-10-19');
+
+    expect(ownOn('2026-10-19'))->toBe(['Swimming bag'])->and(ownOn('2026-11-02'))->toBe([]);
+    $this->travelTo(CarbonImmutable::parse('2026-10-20 08:00', 'Europe/London'));
+    expect(app(ReminderStore::class)->current())->toBe([])->and(ownOn('2026-10-05'))->toBe(['Swimming bag']);
+});
