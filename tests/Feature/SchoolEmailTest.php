@@ -265,3 +265,43 @@ it('saves settings only when they make sense', function () {
     $page->set('json', json_encode(schoolSettings(['class' => 'Year 1'])))->call('saveJson')->assertSee('Saved.');
     expect(app(SchoolStore::class)->settings()->class)->toBe('Year 1');
 });
+
+it('switches an item between one day and every week while checking', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(['events' => [['date' => '2026-10-07', 'title' => 'Return reading pack', 'time' => '08:45', 'detail' => 'In the blue bag', 'kind' => 'event', 'quote' => 'x']]] + modelWeek()))]);
+    inbound();
+    $page = Livewire::actingAs(makeAdmin())->test(SchoolEmails::class)->call('open', app(SchoolStore::class)->emails()[0]['id']);
+
+    $page->call('makeWeekly', 0)
+        ->assertSet('form.events', [])
+        ->assertSet('form.weekly.1.weekday', 'wednesday')->assertSet('form.weekly.1.detail', 'In the blue bag')
+        ->call('makeOnce', 0)
+        ->assertSet('form.events.0.date', '2026-10-07')->assertSet('form.events.0.title', 'Return book pack')
+        ->set('form.weekly.0.last_day', 'soon')->call('approve')->assertHasErrors('form.weekly.0.last_day')
+        ->set('form.weekly.0.weekday', 'sunday')->call('approve')->assertHasErrors('form.weekly.0.weekday')
+        ->set(['form.weekly.0.last_day' => '2026-10-23', 'form.weekly.0.weekday' => 'tuesday'])->call('approve')->assertHasNoErrors();
+
+    screenAt('2026-10-12 19:00')->assertJsonPath('rows', [['label' => 'Tue 13', 'text' => 'Return reading pack 08:45', 'detail' => 'In the blue bag', 'style' => 'plain']]);
+    screenAt('2026-11-02 19:00')->assertJsonPath('heading', 'Tomorrow')->assertJsonPath('rows', []);
+});
+
+it('picks the next such day when the email is about no week, or the date is not set', function () {
+    // Sent on a Friday.
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(['week_commencing' => null, 'book' => null, 'events' => []] + modelWeek()))]);
+    inbound();
+
+    Livewire::actingAs(makeAdmin())->test(SchoolEmails::class)->call('open', app(SchoolStore::class)->emails()[0]['id'])
+        ->call('makeOnce', 0)->assertSet('form.events.0.date', '2026-10-07')->assertSet('form.weekly', [])
+        ->set('form.events.0.date', '')->call('makeWeekly', 0)->assertSet('form.weekly.0.weekday', 'monday');
+});
+
+it('tells the model which weekly reminders are still going', function () {
+    app(SchoolStore::class)->publish(WeekExtraction::clean(['weekly' => [
+        ['weekday' => 'monday', 'title' => 'PE kit', 'last_day' => '2026-10-19'],
+        ['weekday' => 'tuesday', 'title' => 'Over already', 'last_day' => '2026-09-29'],
+    ]]), 'x');
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+    inbound();
+
+    Http::assertSent(fn (Request $request) => str_contains($request['messages'][0]['content'], '- monday: PE kit (last day 2026-10-19)')
+        && ! str_contains($request['messages'][0]['content'], 'Over already'));
+});

@@ -33,6 +33,9 @@
                 <x-field label="Time (optional)" model="time" type="time" />
             </div>
 
+            @if ($repeats === 'weekly')
+                <x-field class="max-w-xs" label="Last day (optional)" model="lastDay" type="date" min="{{ $today }}" hint="Such as the last day before half term. Leave it empty to keep going." />
+            @endif
             @if ($repeats === 'weekly' && ! in_array($weekday, ['saturday', 'sunday'], true))
                 <label class="flex items-center gap-2 text-base/6 sm:text-sm/6"><input type="checkbox" name="schoolDays" wire:model="schoolDays" class="size-4 accent-neutral-950"> Only on school days</label>
             @endif
@@ -57,6 +60,9 @@
                         <p class="w-32 shrink-0 font-medium tabular-nums">{{ $reminder['date'] === null ? 'Every '.ucfirst($reminder['weekday']) : \Carbon\CarbonImmutable::parse($reminder['date'])->format('D j M Y') }}</p>
                         <p class="min-w-0 flex-1 wrap-break-word text-neutral-600">
                             {{ $reminder['title'] }} {{ $reminder['time'] }}
+                            @if ($reminder['last_day'] ?? null)
+                                <span class="block text-neutral-500">Until {{ \Carbon\CarbonImmutable::parse($reminder['last_day'])->format('D j M Y') }}</span>
+                            @endif
                             @if ($reminder['school_days'])
                                 <span class="block text-neutral-500">School days only</span>
                             @endif

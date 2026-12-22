@@ -27,6 +27,9 @@ class Reminders extends Component
 
     public bool $schoolDays = true;
 
+    /** Only for a weekly one. Empty means it keeps going. */
+    public string $lastDay = '';
+
     /** The reminder being changed, or null when adding one. */
     public ?string $editing = null;
 
@@ -45,10 +48,12 @@ class Reminders extends Component
             'date' => $once ? ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->today()] : [],
             'weekday' => $once ? [] : [Rule::in(ReminderStore::WEEKDAYS)],
             'time' => ['nullable', 'date_format:H:i'],
+            'lastDay' => $once ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->today()],
         ], [
             'title.required' => 'Say what to remember.',
             'title.max' => 'Keep it to 60 characters so it fits the screen.',
             'date.required' => 'Pick a day.',
+            'lastDay.after_or_equal' => 'That day has gone. Pick today or later, or remove the reminder.',
             'date.after_or_equal' => 'That day has gone. Pick today or later.',
         ]);
 
@@ -60,7 +65,7 @@ class Reminders extends Component
             return;
         }
 
-        $store->save($this->title, $this->time ?: null, $once ? $this->date : null, $once ? null : $this->weekday, $this->schoolDays, $this->editing);
+        $store->save($this->title, $this->time ?: null, $once ? $this->date : null, $once ? null : $this->weekday, $this->schoolDays, $this->editing, $once ? null : ($this->lastDay ?: null));
         $notice = ($this->editing === null ? 'Added ' : 'Saved ').$this->title.'.';
         $this->cancel();
         $this->notice = $notice;
@@ -81,6 +86,7 @@ class Reminders extends Component
         $this->date = $reminder['date'] ?? '';
         $this->weekday = $reminder['weekday'] ?? 'monday';
         $this->time = $reminder['time'] ?? '';
+        $this->lastDay = $reminder['last_day'] ?? '';
         $this->schoolDays = $reminder['date'] !== null || $reminder['school_days'];
     }
 

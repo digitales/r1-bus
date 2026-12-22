@@ -297,6 +297,15 @@ it('goes back to a reminder of your own and gives the year when it is another on
     readerDay('2025-11-06')->assertJsonPath('subheading', '6 November 2025')->assertJsonPath('rows.0.text', 'Return the form')->assertJsonPath('previous', null);
 });
 
+it('goes back through a weekly reminder that has ended to the day it began', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-07-07 10:00', 'Europe/London'));
+    app(ReminderStore::class)->save('Swimming', null, null, 'wednesday', false, lastDay: '2026-07-15');
+
+    screenAt('2026-08-20 11:00')->assertJsonPath('previous', '2026-07-15');
+    readerDay('2026-07-15')->assertJsonPath('rows.0.text', 'Swimming')->assertJsonPath('previous', '2026-07-08')->assertJsonPath('next', '2026-08-20');
+    readerDay('2026-07-08')->assertJsonPath('rows.0.text', 'Swimming')->assertJsonPath('previous', null);
+});
+
 it('shows another day with what it needs, that week\'s topics and its first buses', function () {
     app(SchoolStore::class)->publish(extraction([
         'week_commencing' => '2026-10-05',

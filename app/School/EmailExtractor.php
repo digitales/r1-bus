@@ -30,7 +30,7 @@ final class EmailExtractor
     {
         $class = $this->store->settings()?->class ?: 'not given, so use everything';
         $known = collect($this->store->weekly())
-            ->map(fn (array $rule) => "- {$rule['weekday']}: {$rule['title']}")
+            ->map(fn (array $rule) => "- {$rule['weekday']}: {$rule['title']}".(isset($rule['last_day']) ? " (last day {$rule['last_day']})" : ''))
             ->implode("\n") ?: '- none';
 
         return <<<PROMPT
@@ -45,7 +45,7 @@ final class EmailExtractor
         - book, phonics and maths: "text" is the main point in a few words, "detail" is the rest or null.
         - events: dated things a parent must do, bring or know about. Titles are under 40 characters. Put any action for the parent in "detail".
         - An event's kind is "early_finish" when pupils go home earlier than usual, with the finish time in "time". It is "closed" when school is shut to pupils that day. Anything else is "event".
-        - weekly: reminders that repeat every week on the same weekday. Do not also list them as events. Leave out the ones already known, below.
+        - weekly: reminders that repeat every week on the same weekday. Do not also list them as events. "last_day" is the last date one applies, or null when the email gives no date for it. Leave out the ones already known, below, unless the email changes when one stops: then list it with the same title and the new last day.
         - Leave out general news and other lesson topics that need nothing from a parent.
         - Never include anyone's name, except in a book title.
         - "quote" is the exact words from the email that support the item.
