@@ -2,7 +2,9 @@
 
 namespace App\School;
 
+use App\Enums\ReaderView;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -11,11 +13,14 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SchoolSettings
 {
+    /** How often the reader can be told to check. It wakes on whole multiples of these. */
+    public const CHECK_MINUTES = [1, 5, 10, 15, 20, 30, 60];
+
     /**
      * @param  list<array{start: string, end: string}>  $terms
      * @param  list<string>  $closed
      * @param  array<string, array{naptan_id: string, name: string, letter: ?string, heading: string, routes: list<string>}>  $stops
-     * @param  list<array{start: string, end: string, stop: string, follows_finish: bool}>  $periods
+     * @param  list<array{start: string, end: string, view: ReaderView, stop: ?string, follows_finish: bool, check_minutes: ?int}>  $periods
      * @param  list<string>  $allowedSenders
      */
     private function __construct(
@@ -51,14 +56,16 @@ final readonly class SchoolSettings
             'periods' => ['present', 'array', 'list'],
             'periods.*.start' => ['required', 'date_format:H:i'],
             'periods.*.end' => ['required', 'date_format:H:i', 'after:periods.*.start'],
-            'periods.*.stop' => ['required', 'string'],
+            'periods.*.view' => [Rule::enum(ReaderView::class)],
+            'periods.*.stop' => ['nullable', 'string'],
             'periods.*.follows_finish' => ['boolean'],
+            'periods.*.check_minutes' => ['nullable', 'integer', Rule::in(self::CHECK_MINUTES)],
             'allowed_senders' => ['array', 'list'],
             'allowed_senders.*' => ['string', 'max:200'],
         ], [
             'terms.*.end.after_or_equal' => 'A term cannot end before it starts.',
-            'periods.*.end.after' => 'Bus times cannot end before they start.',
-            'periods.*.stop.required' => 'Pick a stop for these times.',
+            'periods.*.end.after' => 'A block cannot end before it starts.',
+            'periods.*.check_minutes.in' => 'The reader can check every '.implode(', ', self::CHECK_MINUTES).' minutes.',
         ], [
             'terms.*.start' => 'first day',
             'terms.*.end' => 'last day',
@@ -69,12 +76,20 @@ final readonly class SchoolSettings
             'stops.*.routes.*' => 'route',
             'periods.*.start' => 'start time',
             'periods.*.end' => 'end time',
+            'periods.*.view' => 'view',
+            'periods.*.check_minutes' => 'check time',
             'allowed_senders.*' => 'sender',
         ])->after(function ($validator) use ($data) {
             foreach ($data['periods'] ?? [] as $index => $period) {
                 $stop = is_array($period) ? ($period['stop'] ?? null) : null;
 
-                if (is_string($stop) && ! isset($data['stops'][$stop])) {
+                if (! is_array($period) || ($period['view'] ?? 'buses') !== 'buses') {
+                    continue;
+                }
+
+                if ($stop === null || $stop === '') {
+                    $validator->errors()->add("periods.{$index}.stop", 'Pick a stop for these times.');
+                } elseif (is_string($stop) && ! isset($data['stops'][$stop])) {
                     $validator->errors()->add("periods.{$index}.stop", "Period {$index} uses the stop \"{$stop}\", which is not in stops.");
                 }
             }
@@ -83,8 +98,10 @@ final readonly class SchoolSettings
         $periods = array_map(fn (array $period) => [
             'start' => $period['start'],
             'end' => $period['end'],
-            'stop' => $period['stop'],
+            'view' => $view = ReaderView::from($period['view'] ?? 'buses'),
+            'stop' => $view === ReaderView::Buses ? $period['stop'] : null,
             'follows_finish' => (bool) ($period['follows_finish'] ?? false),
+            'check_minutes' => isset($period['check_minutes']) ? (int) $period['check_minutes'] : null,
         ], $data['periods']);
 
         usort($periods, fn (array $a, array $b) => $a['start'] <=> $b['start']);

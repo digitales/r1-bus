@@ -38,7 +38,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="mt-1 text-base/6 text-neutral-600 sm:text-sm/6">None. This is not a school day, or no bus times are set.</p>
+                <p class="mt-1 text-base/6 text-neutral-600 sm:text-sm/6">None. This is not a school day, or nothing is set for it.</p>
             @endif
         </div>
     </div>

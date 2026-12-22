@@ -49,3 +49,16 @@ it('works before anything is set up', function () {
 
     $this->get('/admin/preview')->assertOk()->assertSee('Not set up yet')->assertSee('None. This is not a school day');
 });
+
+it('names the blocks that show something other than buses', function () {
+    app(SchoolStore::class)->saveSettings(schoolSettings(['periods' => [
+        ['start' => '06:30', 'end' => '08:20', 'view' => 'week'],
+        ['start' => '08:20', 'end' => '09:00', 'stop' => 'out'],
+    ]]));
+
+    Livewire::test(ReaderTimeline::class)
+        ->call('show', '2026-10-05', '06:30')
+        ->assertSeeInOrder(['06:30', 'School week', '08:20', 'To Holborn', '09:00', 'What is next']);
+    $this->travelTo(CarbonImmutable::parse('2026-10-05 07:00', 'Europe/London'));
+    $this->get('/admin')->assertOk()->assertSeeInOrder(['06:30 to 08:20', 'School week', '08:20 to 09:00', 'To Holborn, from Angel Station']);
+});

@@ -22,12 +22,12 @@ class Overview extends Component
         $settings = $school->settings();
         $calendar = $settings === null ? null : new SchoolCalendar($settings, $school->events());
         $schoolDay = $calendar?->nextSchoolDay($today);
-        $periods = $schoolDay === null ? [] : $calendar->periods($schoolDay);
+        $periods = $this->periods($calendar, $schoolDay);
 
-        // Once today's last buses are done, the next school day is more use.
+        // Once today's last period is done, the next school day is more use.
         if ($periods !== [] && end($periods)['end']->lte($now)) {
             $schoolDay = $calendar->nextSchoolDay($today->addDay());
-            $periods = $schoolDay === null ? [] : $calendar->periods($schoolDay);
+            $periods = $this->periods($calendar, $schoolDay);
         }
 
         return view('livewire.overview', [
@@ -43,6 +43,18 @@ class Overview extends Component
                 ['TfL key', filled(config('services.tfl.app_key')), 'Set', 'Not set. Bus times work, but TfL may limit them. Add TFL_APP_KEY on the server.'],
             ],
         ]);
+    }
+
+    /**
+     * The blocks of the timeline as they fall on this day.
+     */
+    private function periods(?SchoolCalendar $calendar, ?CarbonImmutable $day): array
+    {
+        if ($calendar === null || $day === null) {
+            return [];
+        }
+
+        return array_values(array_filter($calendar->plan($day)->segments($day, $day->addDay()), fn (array $segment) => $segment['key'] !== null));
     }
 
     /**

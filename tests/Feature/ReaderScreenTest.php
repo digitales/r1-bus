@@ -164,18 +164,30 @@ it('shows what tomorrow needs in the evening', function () {
     screenAt('2026-10-07 19:00')->assertJsonPath('message', 'Nothing extra to bring or remember.');
 });
 
-it('never tells the reader to sleep past a change', function () {
+/**
+ * Follow the reader through a day, waking only when it is told to.
+ *
+ * @return array<string, string> the heading at each wake
+ */
+function wakes(string $date): array
+{
     // The reader wakes on whole multiples of the interval, counted from midnight.
-    $time = CarbonImmutable::parse('2026-10-05 00:00', 'Europe/London');
+    $time = CarbonImmutable::parse($date, 'Europe/London');
     $seen = [];
 
-    while ($time->format('Y-m-d') === '2026-10-05') {
-        $this->app['cache']->store()->flush();
+    while ($time->format('Y-m-d') === $date) {
+        app('cache')->store()->flush();
         $screen = screenAt($time->format('Y-m-d H:i:s'))->json();
         $seen[$time->format('H:i')] = $screen['heading'];
         $second = $time->secondsSinceMidnight();
         $time = $time->addSeconds($screen['refresh_seconds'] - $second % $screen['refresh_seconds']);
     }
+
+    return $seen;
+}
+
+it('never tells the reader to sleep past a change', function () {
+    $seen = wakes('2026-10-05');
 
     expect($seen['08:20'])->toBe('To Holborn')
         ->and($seen['09:00'])->toBe('To Angel')
@@ -183,6 +195,40 @@ it('never tells the reader to sleep past a change', function () {
         ->and($seen['15:15'])->toBe('To Angel')
         ->and($seen['16:00'])->toBe('Tomorrow')
         ->and(count($seen))->toBeLessThan(200);
+});
+
+it('shows each block and wakes for its start and end, however rarely it checks', function () {
+    app(SchoolStore::class)->saveSettings(schoolSettings(['periods' => [
+        ['start' => '07:05', 'end' => '08:20', 'view' => 'week', 'check_minutes' => 60],
+        ['start' => '08:20', 'end' => '09:00', 'stop' => 'out', 'check_minutes' => 10],
+        ['start' => '12:10', 'end' => '12:50', 'view' => 'today', 'check_minutes' => 60],
+        ['start' => '12:50', 'end' => '13:25', 'view' => 'tomorrow', 'check_minutes' => 30],
+        ['start' => '15:15', 'end' => '16:00', 'stop' => 'back', 'check_minutes' => 60],
+        ['start' => '18:35', 'end' => '19:05', 'view' => 'week'],
+    ]]));
+
+    $seen = wakes('2026-10-05');
+
+    expect($seen['07:05'])->toBe('Week of 5 October')
+        ->and(array_keys(array_filter($seen, fn (string $heading) => $heading === 'To Holborn')))->toBe(['08:20', '08:30', '08:40', '08:50'])
+        ->and($seen['09:00'])->toBe('Week of 5 October')
+        ->and($seen['12:10'])->toBe('Today')
+        ->and($seen['12:50'])->toBe('Tomorrow')
+        ->and($seen['13:25'])->toBe('Week of 5 October')
+        ->and($seen['15:15'])->toBe('To Angel')
+        ->and($seen['16:00'])->toBe('Tomorrow')
+        ->and($seen['18:35'])->toBe('Week of 5 October')
+        ->and($seen['19:05'])->toBe('Tomorrow');
+});
+
+it('lets buses moved by an early finish cover a block that stays', function () {
+    $periods = [...schoolSettings()['periods'], ['start' => '09:30', 'end' => '14:30', 'view' => 'week'], ['start' => '13:10', 'end' => '13:20', 'view' => 'today']];
+    app(SchoolStore::class)->saveSettings(schoolSettings(['periods' => $periods]));
+    app(SchoolStore::class)->publish(extraction(['events' => [schoolEvent('2026-12-18', 'School finishes', '13:45', 'early_finish')]]), 'x');
+
+    screenAt('2026-12-18 13:15')->assertJsonPath('heading', 'To Holborn');
+    screenAt('2026-12-18 14:00')->assertJsonPath('heading', 'To Angel');
+    screenAt('2026-12-17 13:15')->assertJsonPath('heading', 'Today')->assertJsonPath('footer', 'Next buses 14:30');
 });
 
 it('explains itself before it is set up', function () {
