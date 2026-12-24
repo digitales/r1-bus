@@ -23,27 +23,27 @@ function busStopNode(string $id, string $name, ?string $letter, ?string $towards
 it('searches by name and lists every bus stop with its letter and direction', function () {
     Http::fake([
         'api.tfl.gov.uk/StopPoint/Search/*' => Http::response(['matches' => [
-            ['id' => '490G00011232', 'name' => 'Priory Park'],
-            ['id' => '490G00011233', 'name' => 'Priory Park'],
+            ['id' => '490G00000011', 'name' => 'Market Square'],
+            ['id' => '490G00000022', 'name' => 'Market Square'],
         ]]),
-        'api.tfl.gov.uk/StopPoint/490G00011232,490G00011233*' => Http::response([
-            ['naptanId' => '490G00011232', 'commonName' => 'Priory Park', 'stopType' => 'NaptanOnstreetBusCoachStopPair', 'children' => [
-                busStopNode('490011232S', 'Priory Park', 'N', 'Finsbury Park'),
+        'api.tfl.gov.uk/StopPoint/490G00000011,490G00000022*' => Http::response([
+            ['naptanId' => '490G00000011', 'commonName' => 'Market Square', 'stopType' => 'NaptanOnstreetBusCoachStopPair', 'children' => [
+                busStopNode('490000011S', 'Market Square', 'N', 'Holborn'),
             ]],
-            ['naptanId' => '490G00011233', 'commonName' => 'Priory Park', 'stopType' => 'NaptanOnstreetBusCoachStopPair', 'children' => [
-                busStopNode('490011233N', 'Priory Park', 'R', 'Blackheath'),
-                busStopNode('490011233S', 'Priory Park', 'D', 'Catford'),
+            ['naptanId' => '490G00000022', 'commonName' => 'Market Square', 'stopType' => 'NaptanOnstreetBusCoachStopPair', 'children' => [
+                busStopNode('490000022N', 'Market Square', 'R', 'Battersea'),
+                busStopNode('490000022S', 'Market Square', 'D', 'Victoria'),
             ]],
         ]),
     ]);
 
-    expect((new TflClient)->searchStops(' priory park '))->toBe([
-        ['naptan_id' => '490011232S', 'name' => 'Priory Park', 'stop_letter' => 'N', 'towards' => 'Finsbury Park'],
-        ['naptan_id' => '490011233N', 'name' => 'Priory Park', 'stop_letter' => 'R', 'towards' => 'Blackheath'],
-        ['naptan_id' => '490011233S', 'name' => 'Priory Park', 'stop_letter' => 'D', 'towards' => 'Catford'],
+    expect((new TflClient)->searchStops(' market square '))->toBe([
+        ['naptan_id' => '490000011S', 'name' => 'Market Square', 'stop_letter' => 'N', 'towards' => 'Holborn'],
+        ['naptan_id' => '490000022N', 'name' => 'Market Square', 'stop_letter' => 'R', 'towards' => 'Battersea'],
+        ['naptan_id' => '490000022S', 'name' => 'Market Square', 'stop_letter' => 'D', 'towards' => 'Victoria'],
     ]);
 
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/StopPoint/Search/priory%20park?')
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/StopPoint/Search/market%20square?')
         && $request['modes'] === 'bus');
     Http::assertSentCount(2);
 });

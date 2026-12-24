@@ -14,7 +14,7 @@ Inside a period the R1 shows the outward stop first.
 
 - Tap the header or press the side button to flip between outward and inward.
 - Turn the scroll wheel to move through the list.
-- The line under the stop name says which direction is showing, for example "Outward, towards Blackheath".
+- The line under the stop name says which direction is showing, for example "Outward, towards Battersea".
 - The number in the top right counts down the seconds to the next automatic refresh.
 
 Outside a period the R1 shows when the next one starts and does not call TfL. The page stops asking the app too, and starts again by the R1's own clock when the next period begins, so a hibernating host can sleep with the R1 left open.
@@ -227,7 +227,7 @@ The firmware stops using Wi-Fi on the lock screen when the battery is below 20%.
 
 ## Train times
 
-TfL has no live times for National Rail stations such as Blackheath, so these come from National Rail's Live Departure Board.
+TfL has no live times for National Rail stations such as Cambridge, so these come from National Rail's Live Departure Board.
 
 1. [Register at the Rail Data Marketplace](https://raildata.org.uk/registerPartner) as an individual. Approval can take a few working days.
 2. [Subscribe to Live Departure Board](https://raildata.org.uk/dataProduct/P-d81d6eaf-8060-4467-a339-1c833e50cbbe/overview). It is free.
