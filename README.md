@@ -75,6 +75,8 @@ Deploy it to any host that runs Laravel and can give it a disk that survives a d
 2. Set these environment variables:
 
    ```
+   APP_ENV=production
+   APP_DEBUG=false
    APP_URL=https://your-host
    TFL_APP_KEY=your-key
    SESSION_DRIVER=cookie
@@ -91,11 +93,13 @@ Deploy it to any host that runs Laravel and can give it a disk that survives a d
    php artisan bus:make-admin you@example.com
    ```
 
-The app needs no database, no scheduler and no queue worker. Do not run more than one instance. The cache and rate limits are per instance.
+In production the login cookie is only sent over HTTPS and every link the app makes is an HTTPS one. Signing out, or running `bus:make-admin` again, signs you out of every browser.
+
+The app needs no database, no scheduler and no queue worker. Do not run more than one instance. The cache, the rate limits and the locks around saving are per instance.
 
 If the host has no terminal to prompt on, pass the password inline with `--password='...'`. It will show in that runner's command history, so prefer the prompt when you have one.
 
-To try it before deploying, tunnel the local server with `cloudflared tunnel --url http://localhost:8000` or `ngrok http 8000`. The R1 only works while the tunnel is up.
+To try it before deploying, tunnel the local server with `cloudflared tunnel --url http://localhost:8000` or `ngrok http 8000`. Set `APP_DEBUG=false` first, or an error page shows your settings to anyone who has the address. The R1 only works while the tunnel is up.
 
 ### 2. Copy the R1 link
 
@@ -217,7 +221,7 @@ Attachments are not read. The review page says when there were some.
 3. Set Settings, Display, Off wallpaper to Default.
 4. Open the app and tap "Use as lock screen".
 
-Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
+Download and install it again after you replace the token or change the Lua files. The address comes from the page you download it on, so use the public one, which has to be https. The package format is unofficial and was worked out by others, see `reader/LICENSE-xtapp`. A firmware update could change it.
 
 The site draws the school screens as a picture (`app/School/ScreenImage.php`), because the reader's own text is black only and stops at 30 pixels. Changing that layout needs no new install: drag its parts into order at `/admin/reader/layout`. See any date and time without the reader at `/admin/preview`. Trains are drawn the same way. The buses are drawn by the app so the minutes can count down. Without PHP's GD extension and FreeType the reader shows a plainer text layout.
 

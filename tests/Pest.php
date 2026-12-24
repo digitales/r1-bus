@@ -65,7 +65,7 @@ function makeAdmin(string $email = 'ross@example.com', string $password = 'corre
 {
     app(BusStore::class)->setAdmin($email, Hash::make($password));
 
-    return Auth::getProvider()->retrieveById($email);
+    return Auth::getProvider()->retrieveByCredentials(['email' => $email]);
 }
 
 /**

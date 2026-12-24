@@ -2,7 +2,9 @@
 
 use App\Services\BusStore;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 
 /**
  * Swap the default disk for one that behaves like a bucket in trouble.
@@ -34,7 +36,7 @@ it('round trips the token and the admin', function () {
     $store->setAdmin('ross@example.com', 'hash');
 
     expect($store->deviceToken())->toBe('token-token')
-        ->and($store->admin())->toBe(['email' => 'ross@example.com', 'password' => 'hash']);
+        ->and($store->admin())->toMatchArray(['email' => 'ross@example.com', 'password' => 'hash']);
 });
 
 it('shows a write on the next read even though reads are cached', function () {
@@ -81,4 +83,19 @@ it('throws when the file exists but cannot be read, and does not overwrite it', 
 
     expect(fn () => $store->deviceToken())->toThrow(RuntimeException::class)
         ->and(fn () => $store->setDeviceToken('token-token'))->toThrow(RuntimeException::class);
+});
+
+it('waits for another change to finish before making its own', function () {
+    $store = app(BusStore::class);
+    $store->setAdmin('ross@example.com', 'hash');
+    $lock = Cache::lock('bus-store:lock', 60);
+    $lock->get();
+
+    Sleep::fake();
+    Sleep::whenFakingSleep(fn () => $lock->release());
+    $store->setDeviceToken('token-token');
+
+    Sleep::assertSleptTimes(1);
+    expect($store->admin()['email'])->toBe('ross@example.com')
+        ->and($store->deviceToken())->toBe('token-token');
 });

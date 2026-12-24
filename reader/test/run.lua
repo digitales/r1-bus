@@ -46,6 +46,14 @@ test('the lock screen asks with the token, draws the answer and sleeps as told',
   has(t, 'To Holborn'); has(t, '73'); has(t, 'Oxford Circus'); has(t, 'min'); has(t, 'Updated 08:21')
 end)
 
+test('never sends the token over plain http, even with a packed address', function()
+  package.preload['lib.site'] = function() return { url = 'http://built.test/screen', token = 'inside' } end
+  local ok, h = pcall(start, LOCK, nil, { files = {} })
+  package.preload['lib.site'], package.loaded['lib.site'] = nil, nil
+  assert(ok, h)
+  same(#h.requests, 0)
+end)
+
 test('an app downloaded from the site needs no settings file', function()
   package.preload['lib.site'] = function() return { url = 'https://built.test/screen', token = 'inside' } end
   local ok, h = pcall(start, LOCK, nil, { files = {} })

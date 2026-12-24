@@ -2,22 +2,39 @@
 
 namespace App\Services;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * One JSON object kept in a file on the default disk, cached for a minute.
+ * One JSON object kept in a file on the default disk, cached for a minute. A
+ * lock keeps two changes made at once from undoing each other.
  */
 final readonly class JsonFile
 {
     private const CACHE_SECONDS = 60;
 
+    /** Longer than a slow save, so the lock only runs out if the server died. */
+    private const LOCK_SECONDS = 60;
+
+    private const WAIT_SECONDS = 10;
+
     public function __construct(private string $file, private string $cacheKey) {}
 
     public function read(): array
     {
-        return Cache::remember($this->cacheKey, self::CACHE_SECONDS, fn () => $this->load());
+        if (is_array($cached = Cache::get($this->cacheKey))) {
+            return $cached;
+        }
+
+        // Under the lock, or a change saved between loading and caching would
+        // be hidden for a minute.
+        try {
+            return $this->locked(fn () => Cache::remember($this->cacheKey, self::CACHE_SECONDS, $this->load(...)));
+        } catch (LockTimeoutException) {
+            return $this->load();
+        }
     }
 
     /**
@@ -25,14 +42,24 @@ final readonly class JsonFile
      */
     public function write(callable $change): void
     {
-        $data = $change($this->load());
+        $this->locked(function () use ($change) {
+            $data = $change($this->load());
 
-        // No visibility option: the bucket decides that, and R2 rejects it per file.
-        if (! Storage::disk()->put($this->file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR))) {
-            throw new RuntimeException($this->file.' could not be saved.');
-        }
+            // No visibility option: the bucket decides that, and R2 rejects it per file.
+            if (! Storage::disk()->put($this->file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR))) {
+                throw new RuntimeException($this->file.' could not be saved.');
+            }
 
-        Cache::forget($this->cacheKey);
+            Cache::forget($this->cacheKey);
+        });
+    }
+
+    /**
+     * @throws LockTimeoutException
+     */
+    private function locked(callable $work): mixed
+    {
+        return Cache::lock($this->cacheKey.':lock', self::LOCK_SECONDS)->block(self::WAIT_SECONDS, $work);
     }
 
     /**
