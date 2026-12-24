@@ -31,7 +31,7 @@ Shape:
   "admin": { "email": "you@example.com", "password": "bcrypt hash" },
   "stops": {
     "morning": {
-      "outward": { "naptan_id": "490011233N", "name": "Priory Park", "stop_letter": "R", "towards": "Blackheath" }
+      "outward": { "naptan_id": "490000022N", "name": "Market Square", "stop_letter": "R", "towards": "Battersea" }
     }
   }
 }

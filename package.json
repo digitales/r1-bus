@@ -5,7 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test": "node --test tests/js/"
+        "test": "node --test tests/js/*.test.mjs"
     },
     "devDependencies": {
         "@fontsource-variable/mona-sans": "^5.3.1",
