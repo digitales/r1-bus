@@ -44,16 +44,14 @@ class SchoolEmails extends Component
         // Pasting here is its own permission, so the sender list does not apply.
         $email = $inbox->receive([
             'message_id' => 'pasted:'.sha1($this->pastedDate.$this->pasted),
-            'senders' => [],
+            'from' => '',
+            'envelope_from' => '',
+            'verified' => null,
             'subject' => 'Pasted email',
             'text' => $this->pasted,
             'sent_at' => CarbonImmutable::parse($this->pastedDate.' 12:00', config('bus.timezone'))->getTimestamp(),
             'attachments' => 0,
-        ]);
-
-        if ($email['status'] === 'ignored') {
-            $email = $inbox->read($email);
-        }
+        ], trusted: true);
 
         $this->pasted = '';
         $this->pastedDate = $this->today();

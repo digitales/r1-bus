@@ -177,7 +177,7 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 - `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`, and with `every_day` they also show on weekends and holidays.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
-- `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so approval is the real check.
+- `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so an email is only sent to the model once Cloudflare has confirmed the sender by DMARC, DKIM or SPF. The review page shows both addresses and whether that worked. When Cloudflare gives no answer the email is read but marked as not confirmed, so approval is still the last check.
 
 ### Term dates
 
@@ -191,7 +191,7 @@ Reminders added at `/admin/reminders` show on the X4 Pro with the ones from scho
 
 ### School emails
 
-A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days.
+A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days, when the reader next asks for its screen or you open the page. At most 100 are kept, with the first 20,000 characters of each. Of emails that were not read, only the newest 20 and the first 5,000 characters of each are kept, because anyone can send one.
 
 Each approved email belongs to the week it describes and the weeks of its dates, not the week it arrived. An email with neither belongs to the week it was sent. What was approved, with the email's subject and sent date, is kept after the text is deleted and can be looked up at `/admin/weeks`. Removing a weekly reminder stops it from that day and leaves the days before as they were. Approving the same email again replaces what it added before, except that changes to its weekly reminders start that day. While checking an email you can turn a date into a weekly reminder or back, change its weekday and give it a last day.
 
@@ -210,7 +210,9 @@ You can paste an email into that page straight away. The overview at `/admin` sa
 3. In Cloudflare, under Email Routing, send a hard-to-guess address to the `school-email` worker.
 4. Forward school emails to it. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
 
-Attachments are not read. The review page says when there were some.
+After changing anything in `email-worker/`, run `npm run deploy` there again. Merging does not deploy the worker.
+
+Emails over 15 MB are sent back. Attachments are not read. The review page says when there were some.
 
 ### The reader app
 

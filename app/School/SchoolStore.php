@@ -119,6 +119,24 @@ final class SchoolStore
         });
     }
 
+    /**
+     * Save a new version of an email, but only while it still has this status.
+     * Returns the one that is there afterwards, or the new version when it was
+     * deleted.
+     */
+    public function replaceEmail(array $email, string $status): array
+    {
+        $this->json->write(function (array $data) use ($email, $status) {
+            if (($data['emails'][$email['id']]['status'] ?? null) === $status) {
+                $data['emails'][$email['id']] = $email;
+            }
+
+            return $data;
+        });
+
+        return $this->email($email['id']) ?? $email;
+    }
+
     public function deleteEmail(string $id): void
     {
         $this->json->write(function (array $data) use ($id) {
@@ -431,10 +449,25 @@ final class SchoolStore
         return substr(sha1($when.'|'.Str::slug($title)), 0, 12);
     }
 
+    /**
+     * The emails to keep: the newest ones, up to an age and a number. Those
+     * nobody asked for have a lower number of their own, so they cannot push
+     * out the rest.
+     */
     private function recent(array $emails): array
     {
         $oldest = now()->subDays(config('school.keep_emails_days'))->getTimestamp();
+        $emails = array_filter($emails, fn (array $email) => $email['received_at'] >= $oldest);
+        [$ignored, $others] = Arr::partition($emails, fn (array $email) => ($email['status'] ?? null) === 'ignored');
+        $kept = $this->newest($ignored, config('school.max_ignored_emails')) + $this->newest($others, config('school.max_emails'));
 
-        return array_filter($emails, fn (array $email) => $email['received_at'] >= $oldest);
+        return array_intersect_key($emails, $kept);
+    }
+
+    private function newest(array $emails, int $count): array
+    {
+        uasort($emails, fn (array $a, array $b) => $a['received_at'] <=> $b['received_at']);
+
+        return array_slice($emails, -$count, preserve_keys: true);
     }
 }

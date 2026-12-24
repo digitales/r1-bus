@@ -7,8 +7,8 @@ use App\Exceptions\ExtractionFailed;
 /**
  * Takes an email in, and has the model read it.
  *
- * Statuses: "ignored" came from an unknown sender and was not sent to the
- * model, "failed" can be tried again, "review" is waiting for approval and
+ * Statuses: "ignored" came from an unknown or unconfirmed sender and was not
+ * sent to the model, "failed" can be tried again, "review" is waiting for approval and
  * "approved" is on the reader.
  */
 final class SchoolInbox
@@ -16,47 +16,78 @@ final class SchoolInbox
     public function __construct(private SchoolStore $store, private EmailExtractor $extractor) {}
 
     /**
-     * @param  array{message_id: string, senders: list<string>, subject: string, text: string, sent_at: int, attachments: int}  $incoming
+     * "verified" says which of the two addresses the mail servers vouched for,
+     * and is null when nobody checked. Trusted means the admin put it in, so
+     * the sender list does not apply.
+     *
+     * @param  array{message_id: string, from: string, envelope_from: string, verified: ?array{from?: bool, envelope_from?: bool}, subject: string, text: string, sent_at: int, attachments: int}  $incoming
      */
-    public function receive(array $incoming): array
+    public function receive(array $incoming, bool $trusted = false): array
     {
         $id = substr(sha1($incoming['message_id']), 0, 16);
 
-        if ($existing = $this->store->email($id)) {
+        $check = $trusted ? null : $this->check($incoming);
+        $read = $trusted || in_array($check, ['confirmed', 'unchecked'], true);
+        $existing = $this->store->email($id);
+
+        // An email can claim any id, so one that was not read never blocks one that can be.
+        if ($existing !== null && ! ($read && $existing['status'] === 'ignored')) {
             return $existing;
         }
 
+        $limit = config($read ? 'school.max_email_characters' : 'school.max_ignored_characters');
+
         $email = [
             'id' => $id,
-            'from' => $incoming['senders'][0] ?? '',
+            'from' => $incoming['from'],
+            'envelope_from' => $incoming['envelope_from'],
+            'sender_check' => $check,
             'subject' => $incoming['subject'],
-            'text' => $incoming['text'],
+            'text' => mb_substr($incoming['text'], 0, $limit),
+            'cut' => mb_strlen($incoming['text']) > $limit,
             'sent_at' => $incoming['sent_at'],
             'received_at' => now()->getTimestamp(),
             'attachments' => $incoming['attachments'],
-            'status' => 'ignored',
-            'problem' => null,
+            'status' => $read ? 'failed' : 'ignored',
+            'problem' => $read ? 'Reading it did not finish.' : null,
             'extraction' => null,
         ];
 
         // Kept before the model is called, so a failure never loses the email.
         $this->store->saveEmail($email);
 
-        return $this->store->settings()?->allowsSender(...$incoming['senders'])
-            ? $this->read($email)
-            : $email;
+        return $read ? $this->read($email) : $email;
+    }
+
+    /**
+     * "unknown" is not on the sender list, "unconfirmed" is on it but may be
+     * someone pretending, "confirmed" is on it and vouched for, and
+     * "unchecked" is on it but came without the mail servers' checks.
+     */
+    public function check(array $incoming): string
+    {
+        $settings = $this->store->settings();
+        $allowed = array_filter(['from', 'envelope_from'], fn (string $which) => $settings?->allowsSender($incoming[$which]));
+
+        return match (true) {
+            $allowed === [] => 'unknown',
+            $incoming['verified'] === null => 'unchecked',
+            array_any($allowed, fn (string $which) => ($incoming['verified'][$which] ?? false) === true) => 'confirmed',
+            default => 'unconfirmed',
+        };
     }
 
     public function read(array $email): array
     {
+        $before = $email['status'];
+
         try {
             $email = ['status' => 'review', 'problem' => null, 'extraction' => $this->extractor->extract($email)] + $email;
         } catch (ExtractionFailed $exception) {
             $email = ['status' => 'failed', 'problem' => $exception->getMessage()] + $email;
         }
 
-        $this->store->saveEmail($email);
-
-        return $email;
+        // The model takes a while. An email deleted or approved meanwhile stays that way.
+        return $this->store->replaceEmail($email, $before);
     }
 }
