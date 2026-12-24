@@ -6,6 +6,7 @@ use App\Enums\Slot;
 use App\School\SchoolStore;
 use App\Services\BusStore;
 use App\Services\DeviceToken;
+use App\Services\HostLookup;
 use App\Services\StopList;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -56,6 +57,25 @@ function saveStop(Slot $slot, string $naptanId, string $name, Direction $directi
     $stops->assign($slot, $direction, $stops->add(['naptan_id' => $naptanId, 'name' => $name, 'stop_letter' => 'F', 'towards' => 'Holborn']));
 
     return $stops->forR1($slot, $direction);
+}
+
+/**
+ * Say where websites are, so nothing asks the network. Any host not named here
+ * is at a public address.
+ *
+ * @param  array<string, list<string>>  $addresses
+ */
+function fakeHosts(array $addresses = []): void
+{
+    app()->instance(HostLookup::class, new class($addresses) extends HostLookup
+    {
+        public function __construct(private array $known) {}
+
+        public function addresses(string $host): array
+        {
+            return $this->known[$host] ?? ['93.184.215.14'];
+        }
+    });
 }
 
 /**

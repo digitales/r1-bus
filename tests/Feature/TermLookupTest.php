@@ -1,8 +1,10 @@
 <?php
 
+use App\Exceptions\LookupFailed;
 use App\Livewire\SchoolDetails;
 use App\Livewire\TermLookup;
 use App\School\SchoolStore;
+use App\School\TermPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -25,6 +27,7 @@ function termAnswer(array $terms, array $closed = [])
  */
 function fakeSites(array $overrides = []): void
 {
+    fakeHosts();
     Http::fake($overrides + [
         'get-information-schools.service.gov.uk/Establishments/*' => html('<dl><dt>Address</dt><dd>1 Hill Road, Oldtown, ZZ1 1ZZ</dd><dt>Website</dt><dd id="website-value"><a href="https://hilltop.test">Site</a></dd></dl><dl><dt>Address</dt><dd>Owner, YY9 9YY</dd></dl>'),
         'get-information-schools.service.gov.uk/Search/*' => Http::response([
@@ -194,3 +197,34 @@ it('replaces only the terms it covers and keeps days off', function () {
     expect($store->settings()->terms)->toBe([['start' => '2026-11-02', 'end' => '2026-12-18'], ['start' => '2027-01-04', 'end' => '2027-02-12']])
         ->and($store->settings()->closed)->toBe(['2026-10-12', '2027-01-22']);
 });
+
+it('follows a redirect to another public website', function () {
+    fakeHosts();
+    Http::fake([
+        'https://old.test/dates' => Http::response('', 301, ['Location' => 'https://new.test/dates']),
+        'https://new.test/dates' => Http::response('', 302, ['Location' => '/dates/all']),
+        'https://new.test/dates/all' => html('<main>Term 1</main>'),
+    ]);
+
+    expect(app(TermPage::class)->read('https://old.test/dates'))->toBe(['https://old.test/dates' => 'Term 1']);
+});
+
+it('never asks an address that is not a public website', function (string $url, array $hosts, string $target = '') {
+    fakeHosts($hosts);
+    Http::fake(['https://old.test/*' => Http::response('', 302, ['Location' => $target]), '*' => html('<main>Private</main>')]);
+
+    expect(fn () => app(TermPage::class)->read($url))->toThrow(LookupFailed::class);
+
+    Http::assertNotSent(fn (Request $request) => ! str_starts_with($request->url(), 'https://old.test/'));
+})->with([
+    'a name for a private address' => ['https://inside.test/', ['inside.test' => ['10.0.0.5']]],
+    'one of several addresses' => ['https://inside.test/', ['inside.test' => ['93.184.215.14', '127.0.0.1']]],
+    'link-local' => ['http://inside.test/', ['inside.test' => ['169.254.169.254']]],
+    'no such host' => ['https://nowhere.test/', ['nowhere.test' => []]],
+    'another port' => ['https://public.test:8080/', []],
+    'a sign-in in the link' => ['https://me@public.test/', []],
+    'a redirect to an address' => ['https://old.test/a', [], 'http://169.254.169.254/latest'],
+    'a redirect to a private name' => ['https://old.test/a', ['inside.test' => ['192.168.1.1']], 'https://inside.test/'],
+    'a redirect to a file' => ['https://old.test/a', [], 'file:///etc/passwd'],
+    'redirects without end' => ['https://old.test/a', [], 'https://old.test/a'],
+]);

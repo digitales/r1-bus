@@ -3,6 +3,7 @@
 namespace App\School;
 
 use App\Exceptions\LookupFailed;
+use App\Services\HostLookup;
 use Carbon\CarbonImmutable;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -19,6 +20,10 @@ use Illuminate\Support\Str;
  */
 final class TermPage
 {
+    private const MAX_REDIRECTS = 4;
+
+    public function __construct(private HostLookup $hosts) {}
+
     /**
      * @return array<string, string> the text of each page read, by address
      *
@@ -57,17 +62,32 @@ final class TermPage
      */
     private function fetch(string $url): ?HTMLDocument
     {
-        $host = parse_url($url, PHP_URL_HOST);
+        // Followed here one at a time, so that each address is checked.
+        for ($redirects = 0; ; $redirects++) {
+            $host = (string) parse_url($url, PHP_URL_HOST);
 
-        // Only public websites: never an address inside the server's own network.
-        if (! preg_match('#^https?://#i', $url) || ! is_string($host) || ! preg_match('/\.[a-z]{2,}$/i', $host) || preg_match('/\.(local|internal|localhost)$/i', $host)) {
-            throw new LookupFailed('That is not a link to a website.');
-        }
+            try {
+                $response = Http::timeout(8)
+                    ->withUserAgent('Mozilla/5.0 (compatible; TermDates/1.0)')
+                    ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => [$this->publicAddress($url)]]])
+                    ->get($url);
+            } catch (ConnectionException) {
+                throw new LookupFailed("Could not reach {$host}. Try again in a moment.");
+            }
 
-        try {
-            $response = Http::timeout(8)->withUserAgent('Mozilla/5.0 (compatible; TermDates/1.0)')->get($url);
-        } catch (ConnectionException) {
-            throw new LookupFailed("Could not reach {$host}. Try again in a moment.");
+            if (! $response->redirect()) {
+                break;
+            }
+
+            if ($redirects === self::MAX_REDIRECTS) {
+                throw new LookupFailed("{$host} kept sending us to another address.");
+            }
+
+            try {
+                $url = (string) UriResolver::resolve(new Uri($url), new Uri($response->header('Location')));
+            } catch (MalformedUriException) {
+                throw new LookupFailed("{$host} sent us to an address that does not work.");
+            }
         }
 
         if ($response->failed()) {
@@ -77,6 +97,39 @@ final class TermPage
         return str_contains($response->header('Content-Type'), 'html')
             ? HTMLDocument::createFromString($response->body(), LIBXML_NOERROR)
             : null;
+    }
+
+    /**
+     * Only public websites: never an address inside the server's own network.
+     * The answer tells curl to use the address checked here, because asking
+     * again could give another one.
+     *
+     * @throws LookupFailed
+     */
+    private function publicAddress(string $url): string
+    {
+        $parts = parse_url($url) ?: [];
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = $parts['host'] ?? '';
+        $port = ['http' => 80, 'https' => 443][$scheme] ?? null;
+
+        if ($port === null || ($parts['port'] ?? $port) !== $port || isset($parts['user']) || ! preg_match('/^[a-z0-9.-]+\.[a-z][a-z0-9-]*[a-z0-9]$/i', $host)) {
+            throw new LookupFailed('That is not a link to a website.');
+        }
+
+        $addresses = $this->hosts->addresses($host);
+
+        if ($addresses === []) {
+            throw new LookupFailed("Could not find {$host}. Check the link.");
+        }
+
+        foreach ($addresses as $address) {
+            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE) === false) {
+                throw new LookupFailed('That is not a link to a public website.');
+            }
+        }
+
+        return "{$host}:{$port}:".implode(',', $addresses);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Url;
@@ -44,7 +45,7 @@ trait PicksMoment
         }
 
         // A field can be half typed, and the address bar can hold anything.
-        $given = Validator::make(['date' => $this->date, 'time' => $this->time], ['date' => 'date_format:Y-m-d', 'time' => 'date_format:H:i'])->valid();
+        $given = Validator::make(['date' => $this->date, 'time' => $this->time], ['date' => NearbyDates::rules(), 'time' => 'date_format:H:i'])->valid();
 
         return CarbonImmutable::parse(($given['date'] ?? $now->format('Y-m-d')).' '.($given['time'] ?? $now->format('H:i')), config('bus.timezone'));
     }

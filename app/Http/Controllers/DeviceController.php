@@ -7,6 +7,7 @@ use App\Exceptions\TflUnavailable;
 use App\Services\ArrivalsResult;
 use App\Services\ArrivalsService;
 use App\Services\WindowResolver;
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class DeviceController extends Controller
      */
     public function preview(Request $request, WindowResolver $windows, ArrivalsService $arrivals, ?string $at = null): JsonResponse
     {
-        abort_unless($at === null || Validator::make(['at' => $at], ['at' => 'date_format:Y-m-d\TH:i'])->passes(), 404);
+        abort_unless($at === null || Validator::make(['at' => $at], ['at' => NearbyDates::rules('Y-m-d\TH:i')])->passes(), 404);
 
         return $this->answer($request, $windows, $arrivals, CarbonImmutable::parse($at ?? 'now', config('bus.timezone')));
     }

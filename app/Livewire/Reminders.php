@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\School\ReminderStore;
 use App\School\WeekExtraction;
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -45,10 +46,10 @@ class Reminders extends Component
         $this->validate([
             'title' => ['required', 'max:60'],
             'repeats' => [Rule::in(['once', 'weekly'])],
-            'date' => $once ? ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->today()] : [],
+            'date' => $once ? ['required', ...NearbyDates::rules(), 'after_or_equal:'.$this->today()] : [],
             'weekday' => $once ? [] : [Rule::in(ReminderStore::WEEKDAYS)],
             'time' => ['nullable', 'date_format:H:i'],
-            'lastDay' => $once ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->today()],
+            'lastDay' => $once ? [] : ['nullable', ...NearbyDates::rules(), 'after_or_equal:'.$this->today()],
         ], [
             'title.required' => 'Say what to remember.',
             'title.max' => 'Keep it to 60 characters so it fits the screen.',

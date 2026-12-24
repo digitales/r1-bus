@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\School\SchoolHistory;
 use App\School\SchoolStore;
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
@@ -49,7 +50,7 @@ class SchoolWeeks extends Component
      */
     private function chosen(): ?CarbonImmutable
     {
-        return Validator::make(['date' => $this->date], ['date' => 'required|date_format:Y-m-d'])->passes()
+        return Validator::make(['date' => $this->date], ['date' => ['required', ...NearbyDates::rules()]])->passes()
             ? CarbonImmutable::parse($this->date, config('bus.timezone'))
             : null;
     }
