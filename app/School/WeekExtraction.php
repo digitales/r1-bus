@@ -2,6 +2,7 @@
 
 namespace App\School;
 
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Throwable;
@@ -168,7 +169,7 @@ final class WeekExtraction
             return null;
         }
 
-        return $date->format('Y-m-d') === $value ? $date : null;
+        return $date->format('Y-m-d') === $value && NearbyDates::include($value) ? $date : null;
     }
 
     private static function time(mixed $value): ?string

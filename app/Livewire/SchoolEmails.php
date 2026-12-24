@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\School\SchoolInbox;
 use App\School\SchoolStore;
 use App\School\WeekExtraction;
+use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -38,7 +39,7 @@ class SchoolEmails extends Component
     {
         $this->validate([
             'pasted' => ['required', 'string', 'max:200000'],
-            'pastedDate' => ['required', 'date_format:Y-m-d'],
+            'pastedDate' => ['required', ...NearbyDates::rules()],
         ], attributes: ['pasted' => 'email text', 'pastedDate' => 'sent date']);
 
         // Pasting here is its own permission, so the sender list does not apply.
@@ -156,14 +157,14 @@ class SchoolEmails extends Component
         }
 
         $this->validate([
-            'form.week_commencing' => ['nullable', 'date_format:Y-m-d'],
-            'form.events.*.date' => ['required', 'date_format:Y-m-d'],
+            'form.week_commencing' => ['nullable', ...NearbyDates::rules()],
+            'form.events.*.date' => ['required', ...NearbyDates::rules()],
             'form.events.*.title' => ['required', 'string', 'max:60'],
             'form.events.*.time' => ['nullable', 'date_format:H:i', 'required_if:form.events.*.kind,early_finish'],
             'form.weekly.*.title' => ['required', 'string', 'max:60'],
             'form.weekly.*.weekday' => [Rule::in(WeekExtraction::WEEKDAYS)],
             'form.weekly.*.time' => ['nullable', 'date_format:H:i'],
-            'form.weekly.*.last_day' => ['nullable', 'date_format:Y-m-d'],
+            'form.weekly.*.last_day' => ['nullable', ...NearbyDates::rules()],
         ], [
             'form.events.*.time.required_if' => 'An early finish needs a time.',
         ], [
@@ -220,7 +221,7 @@ class SchoolEmails extends Component
 
     private function parsed(?string $date): ?CarbonImmutable
     {
-        return Validator::make(['date' => $date], ['date' => 'required|date_format:Y-m-d'])->passes()
+        return Validator::make(['date' => $date], ['date' => ['required', ...NearbyDates::rules()]])->passes()
             ? CarbonImmutable::parse($date, config('bus.timezone'))
             : null;
     }
