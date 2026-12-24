@@ -9,7 +9,9 @@ use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Signs in the one admin kept in BusStore. The email is the user id.
+ * Signs in the one admin kept in BusStore. The user id is the email and the
+ * session key, so a login stops working once the key has changed. Sessions live
+ * in cookies, so nothing else on the server could end one.
  */
 final class BusStoreUserProvider implements UserProvider
 {
@@ -17,12 +19,23 @@ final class BusStoreUserProvider implements UserProvider
 
     public function retrieveById($identifier): ?Authenticatable
     {
-        return $this->admin((string) $identifier);
+        $admin = $this->admin();
+
+        return $admin !== null && hash_equals($admin->getAuthIdentifier(), (string) $identifier) ? $admin : null;
     }
 
     public function retrieveByCredentials(array $credentials): ?Authenticatable
     {
-        return $this->admin((string) ($credentials['email'] ?? ''));
+        $admin = $this->admin();
+
+        if ($admin !== null && strcasecmp($admin->email, (string) ($credentials['email'] ?? '')) === 0) {
+            return $admin;
+        }
+
+        // As slow as checking a password, so the time taken does not say which email is right.
+        Hash::make('no such admin');
+
+        return null;
     }
 
     public function validateCredentials(Authenticatable $user, array $credentials): bool
@@ -40,16 +53,16 @@ final class BusStoreUserProvider implements UserProvider
 
     public function rehashPasswordIfRequired(Authenticatable $user, array $credentials, bool $force = false): void {}
 
-    private function admin(string $email): ?Authenticatable
+    private function admin(): ?GenericUser
     {
         $admin = $this->store->admin();
 
-        if ($admin === null || strcasecmp($admin['email'], $email) !== 0) {
+        if ($admin === null) {
             return null;
         }
 
         return new GenericUser([
-            'id' => $admin['email'],
+            'id' => $admin['email'].'|'.$admin['session_key'],
             'email' => $admin['email'],
             'password' => $admin['password'],
             'remember_token' => null,

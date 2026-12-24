@@ -3,6 +3,8 @@
 use App\Services\BusStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 it('sends guests from admin to the login page', function () {
     $this->get('/admin')->assertRedirect('/login');
@@ -135,4 +137,63 @@ it('creates an admin without a prompt when given a password option', function ()
         ->assertSuccessful();
 
     expect(Auth::attempt(['email' => 'ross@example.com', 'password' => 'correct-horse-battery']))->toBeTrue();
+});
+
+/**
+ * Sign in as a browser would, and return what it would keep in its cookie.
+ */
+function sessionAfterLogin(): array
+{
+    test()->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])->assertRedirect('/admin');
+
+    return session()->all();
+}
+
+it('ends a copied login when signing out', function () {
+    makeAdmin();
+    $copied = sessionAfterLogin();
+    Auth::forgetGuards();
+    $this->withSession($copied)->get('/admin')->assertOk();
+
+    $this->post('/logout');
+    Auth::forgetGuards();
+
+    $this->withSession($copied)->get('/admin')->assertRedirect('/login');
+});
+
+it('ends every login when the password is set again', function () {
+    makeAdmin();
+    $copied = sessionAfterLogin();
+
+    $this->artisan('bus:make-admin', ['email' => 'ross@example.com', '--password' => 'new-password-new'])->assertSuccessful();
+    Auth::forgetGuards();
+
+    $this->withSession($copied)->get('/admin')->assertRedirect('/login');
+});
+
+it('signs in an admin saved before logins had a session key', function () {
+    Storage::disk()->put('bus.json', json_encode(['admin' => ['email' => 'ross@example.com', 'password' => Hash::make('correct-horse-battery')]]));
+
+    $copied = sessionAfterLogin();
+    $this->post('/logout');
+    Auth::forgetGuards();
+
+    $this->withSession($copied)->get('/admin')->assertRedirect('/login');
+});
+
+it('limits login attempts from many addresses together', function () {
+    foreach (range(1, 20) as $attempt) {
+        $this->withServerVariables(['REMOTE_ADDR' => "192.0.2.{$attempt}"])
+            ->post('/login', ['email' => 'ross@example.com', 'password' => 'wrong'])->assertRedirect();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.99'])
+        ->post('/login', ['email' => 'ross@example.com', 'password' => 'wrong'])->assertStatus(429);
+});
+
+it('does as much work for an unknown email as for a wrong password', function () {
+    makeAdmin();
+    Hash::shouldReceive('make')->once()->andReturn('hash');
+
+    expect(Auth::getProvider()->retrieveByCredentials(['email' => 'nobody@example.com']))->toBeNull();
 });

@@ -26,17 +26,22 @@ local function clock(ctx)
   return tonumber(t.epoch_sec), tonumber(t.local_sec)
 end
 
+-- the token goes with every request, so never over plain http
+local function secure(site)
+  if site.url:sub(1, 8) ~= 'https://' then return nil, 'The url must start with https://' end
+  return site
+end
+
 -- url and token, or nil and what is wrong. An app downloaded from the site carries them.
 function M.config(ctx)
   local ok, site = pcall(require, 'lib.site')
-  if ok and type(site) == 'table' and str(site.url) and str(site.token) then return site end
+  if ok and type(site) == 'table' and str(site.url) and str(site.token) then return secure(site) end
   local s = read(ctx, CONFIG)
   if not s then return nil, 'Download the app again from the reader page on your site.' end
   local url = s:match('url%s*=%s*(%S+)')
   local token = s:match('token%s*=%s*(%S+)')
   if not url or not token then return nil, 'howsmycommute.txt needs a url line and a token line.' end
-  if url:sub(1, 8) ~= 'https://' then return nil, 'The url must start with https://' end
-  return { url = url, token = token }
+  return secure({ url = url, token = token })
 end
 
 -- the last answer: { screen =, day = } (day: the reader's local date it arrived on)

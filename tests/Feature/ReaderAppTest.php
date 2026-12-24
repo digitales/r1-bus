@@ -81,10 +81,14 @@ it('includes every Lua file of the app', function () {
 it('downloads for the signed-in admin only', function () {
     $this->get('/admin/reader/app')->assertRedirect('/login');
 
-    $response = $this->actingAs(makeAdmin())->get('/admin/reader/app')->assertOk()
+    $response = $this->actingAs(makeAdmin())->get('https://localhost/admin/reader/app')->assertOk()
         ->assertHeader('Content-Disposition', 'attachment; filename="howsmycommute.xtapp"')
         ->assertHeader('Cache-Control', 'no-store, private');
 
     expect($response->getContent())->toStartWith('XTAP')
         ->not->toContain(app(SchoolStore::class)->readerToken());
+});
+
+it('will not pack an address that is not https', function () {
+    $this->actingAs(makeAdmin())->get('http://localhost/admin/reader/app')->assertForbidden();
 });
