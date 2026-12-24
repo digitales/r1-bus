@@ -10,5 +10,4 @@ Route::get('/reader/screen', ReaderController::class)
     ->name('reader.screen');
 
 Route::post('/inbound/school-email', InboundEmailController::class)
-    ->middleware('throttle:20,1,inbound')
     ->name('inbound.school-email');

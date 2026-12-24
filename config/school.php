@@ -11,8 +11,20 @@ return [
     // Raw emails are deleted after this long.
     'keep_emails_days' => 90,
 
-    // Longest email text sent to the model.
+    // Most emails kept at once. The oldest go first.
+    'max_emails' => 100,
+
+    // The same for emails that were not read, because anyone can send one.
+    'max_ignored_emails' => 20,
+
+    // Longest email text kept and sent to the model.
     'max_email_characters' => 20000,
+
+    // Longest text kept of an email that was not read.
+    'max_ignored_characters' => 5000,
+
+    // Most emails taken in a minute, counted apart for senders on the list and the rest.
+    'max_emails_a_minute' => 20,
 
     // How many buses the reader shows. Each warning takes the place of one.
     'max_buses' => 5,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import worker, { htmlToText, payload } from '../src/index.js';
+import worker, { htmlToText, payload, verified } from '../src/index.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -55,4 +55,61 @@ test('counts attached files but not inline pictures', () => {
 
 test('survives odd character codes', () => {
     assert.equal(htmlToText('a&#0;b &#x1F600; &nosuch;'), 'a b 😀 &nosuch;');
+});
+
+test('drops style blocks, and keeps up with ones left open', () => {
+    assert.equal(htmlToText('<head><title>x</title></head>a<STYLE>b</style >c<script>d</script>e'), 'ace');
+
+    const started = performance.now();
+    htmlToText('<style>'.repeat(60_000) + '<'.repeat(200_000));
+    htmlToText('<style></script>'.repeat(60_000));
+    assert.ok(performance.now() - started < 2_000);
+});
+
+test('sends back an email that is too big without reading it', async () => {
+    let reason;
+    globalThis.fetch = async () => assert.fail('should not post');
+
+    await worker.email({ rawSize: 16 * 1024 * 1024, from: '', get raw() { throw new Error('read'); }, setReject: (why) => { reason = why; } }, env);
+
+    assert.match(reason, /too big/);
+});
+
+const checked = (value, from = 'office@school.test', envelope = 'me@home.test') => verified({
+    from: { address: from },
+    headers: [{ key: 'authentication-results', value }, { key: 'from', value: from }],
+}, envelope);
+const no = { from: false, envelope_from: false };
+
+test('says which address Cloudflare vouches for', () => {
+    assert.deepEqual(checked('mx.cloudflare.net; dkim=pass header.d=school.test header.s=s1 header.b=abc/+=; dmarc=pass header.from=school.test policy.dmarc=none; spf=none (mx.cloudflare.net: no SPF records) smtp.helo=out.home.test; spf=pass (mx.cloudflare.net: domain of me@home.test designates 192.0.2.1 as permitted sender) smtp.mailfrom=me@home.test; arc=none'), { from: true, envelope_from: true });
+    assert.deepEqual(checked('mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass'), { from: true, envelope_from: false });
+    assert.deepEqual(checked('mx.cloudflare.net; dkim=pass header.d=school.test; dmarc=none', 'office@mail.school.test'), { from: true, envelope_from: false });
+    assert.deepEqual(checked('mx.cloudflare.net; dkim=pass header.d=evil.test; dmarc=fail header.from=school.test; spf=pass smtp.mailfrom=x@evil.test'), no);
+    assert.deepEqual(checked('mx.cloudflare.net; dkim=pass header.d=evil.test; dkim=fail header.d=school.test; dmarc=pass header.from=evil.test'), no);
+    assert.deepEqual(checked('mx.cloudflare.net; dkim=pass header.d=ool.test', 'office@school.test'), no);
+});
+
+test('is not fooled by what a sender can write into the results', () => {
+    assert.deepEqual(checked('mx.cloudflare.net; spf=pass smtp.mailfrom="x; dmarc=pass header.from=school.test; "@evil.test'), no);
+    assert.deepEqual(checked('mx.cloudflare.net; spf=fail (domain of a); dmarc=pass header.from=school.test; (b) smtp.mailfrom=a@evil.test', 'office@school.test', 'a); dmarc=pass header.from=school.test; (b@evil.test'), no);
+    assert.deepEqual(checked('mx.cloudflare.net; dmarc=pass header.from=school.test; dmarc=fail header.from=school.test'), no);
+});
+
+test('says nothing when Cloudflare gave no results', () => {
+    assert.equal(checked('mx.other.test; dmarc=pass header.from=school.test'), null);
+    assert.equal(verified({ from: { address: 'office@school.test' }, headers: [] }, ''), null);
+});
+
+test('believes only the top results of a real email', async () => {
+    const seen = [];
+    globalThis.fetch = async (url, init) => { seen.push(JSON.parse(init.body).verified); return new Response('{}', { status: 202 }); };
+    const bad = 'Authentication-Results: mx.cloudflare.net;\r\n dmarc=fail header.from=school.test';
+    const good = 'Authentication-Results: mx.cloudflare.net;\r\n dmarc=pass header.from=school.test';
+
+    await worker.email({ raw: `${bad}\r\nReceived: by x\r\n${good}\r\n${raw}`, from: 'me@home.test' }, env);
+    await worker.email({ raw: `${good}\r\nReceived: by x\r\n${bad}\r\n${raw}`, from: 'me@home.test' }, env);
+    await worker.email({ raw, from: 'me@home.test' }, env);
+
+    assert.deepEqual(seen, [no, { from: true, envelope_from: false }, null]);
 });

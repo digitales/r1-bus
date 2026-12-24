@@ -77,6 +77,88 @@ it('does not send an unknown sender\'s email to the model', function () {
     expect(app(SchoolStore::class)->emails())->toHaveCount(1);
 });
 
+it('does not send an email to the model when its sender could not be confirmed', function (?array $verified, string $status, string $shown) {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+
+    inbound(['verified' => $verified])->assertJson(['status' => $status]);
+
+    Http::assertSentCount($status === 'review' ? 1 : 0);
+    $page = Livewire::actingAs(makeAdmin())->test(SchoolEmails::class);
+    $status === 'review' && $page->call('open', app(SchoolStore::class)->emails()[0]['id'])->assertSee('bounce@mailer.test');
+    $page->assertSee('office@school.test')->assertSee($shown);
+})->with([
+    'confirmed' => [['from' => true, 'envelope_from' => false], 'review', 'The sender was confirmed.'],
+    // The envelope address is confirmed, but it is not the one on the list.
+    'someone else confirmed' => [['from' => false, 'envelope_from' => true], 'ignored', 'may be someone pretending'],
+    'not confirmed' => [['from' => false, 'envelope_from' => false], 'ignored', 'may be someone pretending'],
+    'not checked' => [null, 'review', 'The sender was not confirmed'],
+]);
+
+it('takes a genuine email even after another used its id', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+    inbound(['from' => 'someone@else.test', 'text' => 'Nonsense'])->assertJson(['status' => 'ignored']);
+
+    inbound()->assertJson(['status' => 'review']);
+
+    expect(app(SchoolStore::class)->emails())->toHaveCount(1)
+        ->and(app(SchoolStore::class)->emails()[0]['text'])->toContain('Focus book');
+
+    inbound(['from' => 'someone@else.test', 'text' => 'Nonsense'])->assertJson(['status' => 'review']);
+    expect(app(SchoolStore::class)->emails()[0]['text'])->toContain('Focus book');
+});
+
+it('keeps only a little of what strangers send', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+    inbound(['text' => str_repeat('a', 30000)]);
+
+    foreach (range(1, 25) as $number) {
+        $this->travel(4)->seconds();
+        inbound(['message_id' => "<{$number}@else.test>", 'from' => 'someone@else.test', 'subject' => "Number {$number}", 'text' => str_repeat('b', 30000)]);
+    }
+
+    $emails = app(SchoolStore::class)->emails();
+    expect($emails)->toHaveCount(21)
+        ->and($emails[0]['subject'])->toBe('Number 25')
+        ->and(strlen($emails[0]['text']))->toBe(5000)
+        ->and($emails[0]['cut'])->toBeTrue()
+        ->and($emails[20]['status'])->toBe('review')
+        ->and(strlen($emails[20]['text']))->toBe(20000);
+});
+
+it('does not let strangers use up the limit for the school', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+
+    foreach (range(1, 20) as $number) {
+        inbound(['message_id' => "<{$number}@else.test>", 'from' => 'someone@else.test'])->assertStatus(202);
+    }
+
+    inbound(['message_id' => '<21@else.test>', 'from' => 'someone@else.test'])->assertStatus(429);
+    inbound()->assertStatus(202)->assertJson(['status' => 'review']);
+});
+
+it('leaves an email deleted that was deleted while the model read it', function () {
+    Http::fake(['openrouter.ai/*' => function () {
+        $store = app(SchoolStore::class);
+        $store->deleteEmail($store->emails()[0]['id']);
+
+        return Http::response(modelAnswer(modelWeek()));
+    }]);
+
+    inbound()->assertStatus(202);
+
+    expect(app(SchoolStore::class)->emails())->toBe([]);
+});
+
+it('deletes old emails when the reader asks for its screen', function () {
+    Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
+    inbound();
+    $this->travel(91)->days();
+
+    screenAt(now()->format('Y-m-d H:i'))->assertOk();
+
+    expect(app(SchoolStore::class)->emails())->toBe([]);
+});
+
 it('matches senders by whole address or whole domain', function (string $from, string $status) {
     Http::fake(['openrouter.ai/*' => Http::response(modelAnswer(modelWeek()))]);
 

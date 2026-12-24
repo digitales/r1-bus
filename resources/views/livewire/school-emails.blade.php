@@ -109,7 +109,11 @@
 
                 <div class="min-w-0 rounded-lg bg-neutral-50 p-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh---spacing(12))] lg:overflow-y-auto">
                     <h3 class="text-base/6 font-semibold wrap-break-word">{{ $email['subject'] ?: 'No subject' }}</h3>
+                    @include('livewire.partials.email-sender')
                     <p class="mt-3 text-base/7 wrap-break-word whitespace-pre-wrap text-neutral-700 sm:text-sm/6">{{ $email['text'] }}</p>
+                    @if ($email['cut'] ?? false)
+                        <p class="mt-3 text-base/6 font-medium sm:text-sm/6">The rest was too long to keep.</p>
+                    @endif
                 </div>
             </div>
         </div>
@@ -155,10 +159,17 @@
                             </div>
                         </div>
                         @if ($item['status'] === 'ignored')
-                            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">From {{ $item['from'] ?: 'an unknown address' }}, which is not an <a href="#senders" class="font-medium text-neutral-950 underline">allowed sender</a>.</p>
+                            @if (($item['sender_check'] ?? null) === 'unconfirmed')
+                                <p class="mt-2 max-w-[62ch] text-base/6 text-pretty wrap-break-word text-neutral-600 sm:text-sm/6">It says it is from {{ $item['from'] ?: $item['envelope_from'] }}, but that could not be confirmed, so it may be someone pretending. Look at it before you press Read it.</p>
+                            @else
+                                <p class="mt-2 max-w-[62ch] text-base/6 text-pretty wrap-break-word text-neutral-600 sm:text-sm/6">From {{ $item['from'] ?: 'an unknown address' }}, which is not an <a href="#senders" class="font-medium text-neutral-950 underline">allowed sender</a>.</p>
+                            @endif
                             <details class="mt-2 text-base/6 sm:text-sm/6">
                                 <summary class="cursor-pointer font-medium">Show it</summary>
                                 <p class="mt-2 wrap-break-word whitespace-pre-wrap text-neutral-700">{{ $item['text'] }}</p>
+                                @if ($item['cut'] ?? false)
+                                    <p class="mt-2 font-medium">The rest was not kept.</p>
+                                @endif
                             </details>
                         @elseif ($item['status'] === 'failed')
                             <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-red-700 sm:text-sm/6">{{ $item['problem'] }}</p>

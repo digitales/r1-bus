@@ -6,6 +6,7 @@ use App\School\SchoolInbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -27,16 +28,27 @@ class InboundEmailController extends Controller
             'text' => ['nullable', 'string', 'max:200000'],
             'date' => ['nullable', 'string', 'max:100'],
             'attachments' => ['nullable', 'integer', 'min:0'],
+            'verified' => ['nullable', 'array:from,envelope_from'],
+            'verified.*' => ['boolean:strict'],
         ]);
 
-        $saved = $inbox->receive([
+        $incoming = [
             'message_id' => $email['message_id'],
-            'senders' => array_values(array_filter([$email['from'] ?? null, $email['envelope_from'] ?? null])),
+            'from' => $email['from'] ?? '',
+            'envelope_from' => $email['envelope_from'] ?? '',
+            // The worker sends null when Cloudflare gave it no answer.
+            'verified' => $email['verified'] ?? null,
             'subject' => $email['subject'] ?? '',
             'text' => $email['text'] ?? '',
             'sent_at' => $this->sentAt($email['date'] ?? null),
             'attachments' => $email['attachments'] ?? 0,
-        ]);
+        ];
+
+        // Counted apart, so strangers cannot use up the school's share.
+        $kind = in_array($inbox->check($incoming), ['confirmed', 'unchecked'], true) ? 'known' : 'other';
+        abort_unless(RateLimiter::attempt("inbound:{$kind}", config('school.max_emails_a_minute'), fn () => true), 429);
+
+        $saved = $inbox->receive($incoming);
 
         return response()->json(['status' => $saved['status']], 202);
     }

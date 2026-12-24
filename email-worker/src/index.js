@@ -2,16 +2,47 @@
 import PostalMime from 'postal-mime';
 
 const MAX_TEXT = 190_000;
+const MAX_HTML = 1_000_000;
+const MAX_BYTES = 15 * 1024 * 1024;
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', pound: '£', hellip: '…' };
+
+// Without a pattern that spans the whole block, which takes minutes on a long email with
+// many blocks left open.
+function withoutBlocks(html) {
+    const open = /<(style|script|head)\b/gi;
+    const unclosed = new Set();
+    let kept = '';
+    let from = 0;
+
+    for (let match; (match = open.exec(html)); ) {
+        const tag = match[1].toLowerCase();
+
+        if (unclosed.has(tag)) {
+            continue;
+        }
+
+        const close = new RegExp(`</${tag}\\s*>`, 'gi');
+        close.lastIndex = open.lastIndex;
+
+        if (!close.test(html)) {
+            unclosed.add(tag);
+            continue;
+        }
+
+        kept += html.slice(from, match.index);
+        from = open.lastIndex = close.lastIndex;
+    }
+
+    return kept + html.slice(from);
+}
 
 // For emails that only have an HTML part. The text goes to a model and is shown escaped, so
 // this only has to be readable.
 export function htmlToText(html) {
-    return html
-        .replace(/<(style|script|head)\b[\s\S]*?<\/\1\s*>/gi, '')
+    return withoutBlocks(html.slice(0, MAX_HTML))
         .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6]|table)\s*>/gi, '\n')
-        .replace(/<[^>]*>/g, ' ')
+        .replace(/<[^<>]*>/g, ' ')
         .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, name) => {
             if (name[0] !== '#') {
                 return ENTITIES[name.toLowerCase()] ?? whole;
@@ -27,6 +58,50 @@ export function htmlToText(html) {
         .trim();
 }
 
+const domainOf = (address) => (address || '').toLowerCase().split('@').at(-1);
+const within = (domain, parent) => Boolean(parent) && (domain === parent || domain.endsWith(`.${parent}`));
+
+// Which of the two addresses Cloudflare vouches for, or null when it did not say. The
+// sender writes much of what the header repeats, so anything unusual in it counts as no.
+export function verified(email, envelopeFrom) {
+    const headers = email.headers ?? [];
+    // Cloudflare puts its own first. Any further down came with the email.
+    const header = headers.find(({ key }) => key === 'authentication-results')?.value ?? '';
+    const [server, ...parts] = header.replace(/\([^()]*\)/g, ' ').split(';').map((part) => part.trim().toLowerCase());
+
+    if (server !== 'mx.cloudflare.net') {
+        return null;
+    }
+
+    const nobody = { from: false, envelope_from: false };
+    const plain = /^[\w.!#$%&'*+/=?^`{|}~-]*@?[a-z0-9.-]*$/i.test(envelopeFrom || '');
+
+    if (!plain || /["\\]/.test(header) || parts.some((part) => /[()]/.test(part)) || headers.filter(({ key }) => key === 'from').length !== 1) {
+        return nobody;
+    }
+
+    const results = parts.map((part) => {
+        const [result, ...properties] = part.split(/\s+/);
+
+        return { result, ...Object.fromEntries(properties.map((property) => property.split(/=(.*)/s).slice(0, 2))) };
+    });
+    const only = (method) => {
+        const found = results.filter(({ result }) => result.startsWith(`${method}=`));
+
+        return found.length === 1 ? found[0] : null;
+    };
+
+    const from = domainOf(email.from?.address);
+    const dmarc = only('dmarc');
+    const signed = results.some((entry) => entry.result === 'dkim=pass' && within(from, entry['header.d']) && entry['header.d'].includes('.'));
+    const passed = results.some((entry) => entry.result === 'spf=pass' && domainOf(entry['smtp.mailfrom']) === domainOf(envelopeFrom));
+
+    return {
+        from: from !== '' && (signed || (dmarc?.result === 'dmarc=pass' && (dmarc['header.from'] ?? from) === from)),
+        envelope_from: Boolean(envelopeFrom) && passed,
+    };
+}
+
 export function payload(email, envelopeFrom, fallbackId) {
     return {
         message_id: email.messageId || fallbackId,
@@ -35,12 +110,19 @@ export function payload(email, envelopeFrom, fallbackId) {
         subject: email.subject || '',
         text: (email.text?.trim() || htmlToText(email.html || '')).slice(0, MAX_TEXT),
         date: email.date || null,
+        verified: verified(email, envelopeFrom),
         attachments: (email.attachments ?? []).filter((file) => file.disposition !== 'inline').length,
     };
 }
 
 export default {
     async email(message, env) {
+        if (message.rawSize > MAX_BYTES) {
+            message.setReject('This email is too big. Send it without its attachments.');
+
+            return;
+        }
+
         const email = await PostalMime.parse(message.raw);
 
         const response = await fetch(`${env.SITE_URL}/api/inbound/school-email`, {
