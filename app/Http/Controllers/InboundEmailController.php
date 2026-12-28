@@ -31,6 +31,10 @@ class InboundEmailController extends Controller
             'text' => ['nullable', 'string', 'max:200000'],
             'date' => ['nullable', 'string', 'max:100'],
             'attachments' => ['nullable', 'integer', 'min:0'],
+            'files' => ['nullable', 'array', 'max:5'],
+            'files.*.name' => ['required', 'string', 'max:255'],
+            'files.*.type' => ['required', 'in:pdf,docx'],
+            'files.*.content' => ['required', 'string'],
             'verified' => ['nullable', 'array:from,envelope_from'],
             'verified.*' => ['boolean:strict'],
         ]);
@@ -54,6 +58,7 @@ class InboundEmailController extends Controller
             'text' => $email['text'] ?? '',
             'sent_at' => $this->sentAt($email['date'] ?? null),
             'attachments' => $email['attachments'] ?? 0,
+            'files' => $email['files'] ?? [],
         ];
 
         // Counted apart, so neither strangers nor another household can use up the school's share.

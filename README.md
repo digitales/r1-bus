@@ -234,7 +234,7 @@ People can always forward from the address they sign in with. Any other sender h
 
 After changing anything in `email-worker/`, run `npm run deploy` there again. Merging does not deploy the worker.
 
-Emails over 15 MB are sent back. Attachments are not read. The review page says when there were some.
+Emails over 15 MB are sent back. The words in PDF and Word attachments are read with the email, up to 5 files, 4 MB and 20,000 characters in all, when the sender is allowed. The files themselves are not kept. Scans, pictures and other kinds of file are not read, and the review page says how many there were. A table in a PDF can come out in a jumbled order, so check dates from one.
 
 ### The reader app
 
