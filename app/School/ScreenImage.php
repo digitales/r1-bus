@@ -5,6 +5,7 @@ namespace App\School;
 use GdImage;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * Draws the school screens as a picture. The reader's own text is black only and
@@ -68,9 +69,10 @@ final class ScreenImage
 
         // Drawing takes a moment, and most requests ask for the picture they had before.
         $drawn = Arr::only($screen, ['mode', 'heading', 'subheading', 'trains', 'rows', 'topics', 'modules', 'message', 'source']);
-        $key = 'screen-image:'.md5(serialize($drawn).filemtime(__FILE__));
+        $key = 'screen-image:'.hash_hmac('sha256', serialize($drawn).filemtime(__FILE__), (string) config('app.key'));
 
-        return base64_decode(Cache::remember($key, now()->addDay(), fn () => base64_encode($this->draw($drawn))));
+        // Encrypted, because it is a picture of what the encrypted files say.
+        return Crypt::decryptString(Cache::remember($key, now()->addDay(), fn () => Crypt::encryptString($this->draw($drawn))));
     }
 
     private function draw(array $screen): string
