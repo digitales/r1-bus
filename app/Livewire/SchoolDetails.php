@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Enums\Device;
 use App\School\BankHolidays;
 use App\School\SchoolSettings;
 use App\School\SchoolStore;
 use App\School\SchoolYear;
+use App\Services\Devices;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -42,7 +44,7 @@ class SchoolDetails extends Component
         $this->year = $this->currentYear();
     }
 
-    public function save(SchoolStore $store): void
+    public function save(SchoolStore $store, Devices $devices): void
     {
         $this->notice = null;
         $this->resetValidation();
@@ -64,7 +66,7 @@ class SchoolDetails extends Component
 
         $this->form = $this->saved($store);
         $this->reset('editing', 'warnings');
-        $this->notice = 'Saved. The X4 Pro uses this at its next refresh.';
+        $this->notice = $devices->savedNotice();
     }
 
     /**
@@ -91,10 +93,6 @@ class SchoolDetails extends Component
             return;
         }
 
-        $from = min(array_column($terms, 'start'));
-        $until = max(array_column($terms, 'end'));
-        $others = array_filter($this->form['terms'], fn (array $term) => $term['end'] !== '' && ($term['end'] < $from || $term['start'] > $until));
-
         $this->warnings = [];
 
         foreach ($terms as $term) {
@@ -103,9 +101,7 @@ class SchoolDetails extends Component
             }
         }
 
-        $this->form['terms'] = collect([...$others, ...$terms])
-            ->map(fn (array $term) => ['start' => $term['start'], 'end' => $term['end']])
-            ->sortBy('start')->values()->all();
+        $this->form['terms'] = SchoolYear::mergeTerms($this->form['terms'], $terms);
         $this->setClosed([...array_column($this->form['closed'], 'date'), ...$closed]);
         $this->editing = null;
         $this->year = $this->currentYear();
@@ -190,7 +186,7 @@ class SchoolDetails extends Component
         $this->notice = null;
     }
 
-    public function render(SchoolStore $store, BankHolidays $bankHolidays): View
+    public function render(SchoolStore $store, BankHolidays $bankHolidays, Devices $devices): View
     {
         $saved = $this->saved($store);
         $year = $this->schoolYear($bankHolidays->names());
@@ -199,6 +195,7 @@ class SchoolDetails extends Component
         sort($years);
 
         return view('livewire.school-details', [
+            'hasReader' => $devices->has(Device::Reader),
             'schoolYear' => $year,
             'years' => $years,
             'terms' => $year->terms(),

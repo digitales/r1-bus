@@ -76,7 +76,10 @@
             <h2 class="font-display text-xl/7 font-semibold tracking-tight">Add your first stop</h2>
             <p class="mt-1 text-base/6 text-pretty text-neutral-600">Live buses and trains show here once you have picked where you travel from.</p>
             <div class="mt-4 flex flex-wrap gap-2">
-                <x-button :href="route('buses')" variant="primary" size="md">Add a bus stop</x-button>
+                @if ($new)
+                    <x-button :href="route('setup')" variant="primary" size="md">Set up in 3 steps</x-button>
+                @endif
+                <x-button :href="route('buses')" :variant="$new ? 'secondary' : 'primary'" size="md">Add a bus stop</x-button>
                 <x-button :href="route('trains')" size="md">Add a train journey</x-button>
             </div>
         </div>

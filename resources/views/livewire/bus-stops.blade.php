@@ -1,5 +1,5 @@
 <div class="space-y-12">
-    <x-section title="Add a stop" hint="Both devices choose from the stops on this page." class="border-t-0! pt-0!">
+    <x-section title="Add a stop" :hint="$devices->all() === [] ? 'Stops you add here show on your dashboard.' : 'Stops you add here show on your dashboard, and your devices choose from them.'" class="border-t-0! pt-0!">
         <div class="max-w-xl">
             <form wire:submit="search" class="flex items-center gap-2">
                 <input type="search" name="stop-search" wire:model="query" placeholder="Find a stop by name" aria-label="Find a stop by name" class="control">
@@ -28,7 +28,7 @@
     </x-section>
 
     <form wire:submit="save">
-        <x-section title="Your stops" hint="The title and routes are for the X4 Pro. The R1 shows every bus at a stop. You can remove a stop once no device uses it.">
+        <x-section title="Your stops" :hint="'The title and routes are what your dashboard shows.'.($devices->has(App\Enums\Device::R1) ? ' The R1 shows every bus at a stop.' : '').' You can remove a stop once nothing uses it.'">
             <div class="space-y-6">
                 @forelse ($form as $index => $row)
                     @php($stop = $stops[$row['key']] ?? null)
@@ -44,11 +44,11 @@
                             @endempty
                         </div>
                         <div class="mt-3 grid items-start gap-x-6 gap-y-4 sm:grid-cols-3">
-                            <x-field label="Title on the X4 Pro" model="form.{{ $index }}.heading" placeholder="To Holborn" />
+                            <x-field label="Title" model="form.{{ $index }}.heading" placeholder="To Holborn" />
                             <x-field label="Stop name" model="form.{{ $index }}.name" />
                             <x-field label="Only these routes" model="form.{{ $index }}.routes" placeholder="Every route" />
                         </div>
-                        <p class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">{{ empty($uses[$row['key']]) ? 'Not used yet.' : 'Shown on: '.implode(', ', $uses[$row['key']]).'.' }}</p>
+                        <p class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">{{ empty($uses[$row['key']]) ? 'On your dashboard.' : 'On your dashboard. Also used for: '.implode(', ', $uses[$row['key']]).'.' }}</p>
                     </div>
                 @empty
                     <p class="text-base/6 text-neutral-600 sm:text-sm/6">No stops yet. Search for one above.</p>

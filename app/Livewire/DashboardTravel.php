@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Exceptions\TflUnavailable;
 use App\Exceptions\TrainsUnavailable;
+use App\School\FirstSteps;
 use App\School\ScreenBuilder;
 use App\Services\ArrivalsService;
 use App\Services\BusWarnings;
@@ -35,7 +36,7 @@ class DashboardTravel extends Component
         return view('livewire.dashboard-travel-loading');
     }
 
-    public function render(StopList $stops, TrainStore $journeys, ScreenBuilder $screens, ArrivalsService $arrivals, BusWarnings $warnings, DeparturesService $departures): View
+    public function render(StopList $stops, TrainStore $journeys, ScreenBuilder $screens, ArrivalsService $arrivals, BusWarnings $warnings, DeparturesService $departures, FirstSteps $steps): View
     {
         $now = CarbonImmutable::now(config('bus.timezone'));
         $block = $screens->blockAt($now);
@@ -43,6 +44,7 @@ class DashboardTravel extends Component
         $first = fn (array $all, ?string $key) => isset($all[$key ?? '']) ? [$key => $all[$key]] + $all : $all;
 
         return view('livewire.dashboard-travel', [
+            'new' => $steps->needed(),
             'now' => $now,
             'stop' => $block['stop'] ?? null,
             'journey' => $block['journey'] ?? null,

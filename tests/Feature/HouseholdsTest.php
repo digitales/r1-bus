@@ -102,7 +102,7 @@ it('keeps every admin page to the household of whoever is signed in', function (
     foreach (['Hedgehogs', 'Violin', 'Angel Station', 'ross@example.com', ...$tokens] as $private) {
         $page->assertDontSee($private);
     }
-})->with(['/admin', '/admin/reminders', '/admin/emails', '/admin/weeks', '/admin/school', '/admin/buses', '/admin/trains', '/admin/reader', '/admin/reader/layout', '/admin/reader/setup', '/admin/preview', '/admin/r1', '/admin/people']);
+})->with(['/admin', '/admin/reminders', '/admin/emails', '/admin/weeks', '/admin/school', '/admin/buses', '/admin/trains', '/admin/day', '/admin/devices', '/setup', '/admin/reader/layout', '/admin/reader/setup', '/admin/preview', '/admin/r1', '/admin/people']);
 
 it('gives each device the data of the household its token belongs to', function () {
     $ross = makeAdmin();

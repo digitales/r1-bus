@@ -12,23 +12,29 @@
         <x-banner>All set. Nothing needs you.</x-banner>
     @endif
 
-    <x-section :title="$live ? 'On the screens now' : 'On the screens, '.$at->format('l j F Y, H:i')" hint="Pick a date and time to see what both screens would show then. You can tap the R1 to use it.">
+    @if ($hasReader || $hasR1)
+    <x-section :title="$live ? 'On your devices now' : 'On your devices, '.$at->format('l j F Y, H:i')" :hint="'Pick a date and time to see what would show then.'.($hasR1 ? ' You can tap the R1 to use it.' : '')">
         <x-moment-picker :at="$at" :live="$live" />
         <div class="mt-8 grid items-start gap-x-12 gap-y-10 sm:grid-cols-2" wire:loading.class="opacity-60" wire:target="show,step,now">
             @php($moment = $live ? null : $at->format('Y-m-d H:i'))
+            @if ($hasReader)
             <div>
                 <h3 class="mb-4 flex items-center justify-between gap-4 text-base/6 font-medium sm:text-sm/6">Xteink X4 Pro <x-button :href="route('reader.preview', $live ? [] : ['date' => $date, 'time' => $time])">Open preview</x-button></h3>
                 <div class="max-w-64"><livewire:reader-preview :$moment :key="'reader-'.($moment ?? 'now')" /></div>
             </div>
+            @endif
+            @if ($hasR1)
             <div>
                 <h3 class="mb-4 flex items-center justify-between gap-4 text-base/6 font-medium sm:text-sm/6">Rabbit R1 <x-button :href="route('r1.preview', $live ? [] : ['date' => $date, 'time' => $time])">Open preview</x-button></h3>
                 <x-r1-moment :at="$at" :live="$live" />
             </div>
+            @endif
         </div>
     </x-section>
+    @endif
 
     <x-section :title="$schoolDay === null ? 'Next school day' : ($schoolDay->isSameDay($today) ? 'Today, ' : 'Next school day, ').$schoolDay->format('l j F')">
-        <x-slot:actions><x-button :href="route('reader')">Change times</x-button></x-slot:actions>
+        <x-slot:actions><x-button :href="route('day')">Change times</x-button></x-slot:actions>
         <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
             @forelse ($periods as $period)
                 <div class="grid grid-cols-[--spacing(32)_1fr] gap-4 py-2.5 first:pt-0">

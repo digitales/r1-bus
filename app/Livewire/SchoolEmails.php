@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Enums\Device;
 use App\School\SchoolInbox;
 use App\School\SchoolStore;
 use App\School\WeekExtraction;
+use App\Services\Devices;
 use App\Support\NearbyDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -150,7 +152,7 @@ class SchoolEmails extends Component
         }
     }
 
-    public function approve(SchoolStore $store): void
+    public function approve(SchoolStore $store, Devices $devices): void
     {
         if ($this->reviewing === null) {
             return;
@@ -188,7 +190,7 @@ class SchoolEmails extends Component
 
         $store->publish($extraction, $this->reviewing);
         $this->close();
-        $this->notice = 'Approved. The X4 Pro shows it at its next refresh.';
+        $this->notice = $devices->savedNotice('Approved.');
     }
 
     public function discard(SchoolStore $store, string $id): void
@@ -207,9 +209,10 @@ class SchoolEmails extends Component
         $store->removeWeekly($id);
     }
 
-    public function render(SchoolStore $store): View
+    public function render(SchoolStore $store, Devices $devices): View
     {
         return view('livewire.school-emails', [
+            'hasReader' => $devices->has(Device::Reader),
             'emails' => $store->emails(),
             'sources' => $store->sources(),
             'email' => $this->reviewing === null ? null : $store->email($this->reviewing),

@@ -62,9 +62,9 @@ it('has its own page, and lists where each stop is shown', function () {
     $this->get('/admin/buses')
         ->assertOk()
         ->assertSeeLivewire(BusStops::class)
-        ->assertSeeInOrder(['Angel Station, Stop F', 'Shown on: X4 Pro 08:20 to 09:00, X4 Pro 14:30 to 15:15.'])
-        ->assertSeeInOrder(['Holborn Station', 'X4 Pro 15:15 to 16:00, R1 morning inward.'])
-        ->assertSeeInOrder(['Old Street', 'Not used yet.'])
+        ->assertSeeInOrder(['Angel Station, Stop F', 'Also used for: 08:20 to 09:00, 14:30 to 15:15.'])
+        ->assertSeeInOrder(['Holborn Station', '15:15 to 16:00, R1 morning inward.'])
+        ->assertSeeInOrder(['Old Street', 'On your dashboard.'])
         ->assertDontSee('Remove Angel Station')
         ->assertSee('Remove Old Street');
 });
@@ -139,6 +139,7 @@ it('ignores a stop that was not offered', function () {
 });
 
 it('saves the title, name and routes for both devices', function () {
+    haveDevices();
     app(SchoolStore::class)->saveSettings(schoolSettings());
     app(StopList::class)->assign(Slot::Morning, Direction::Outward, 'out');
 
@@ -150,7 +151,7 @@ it('saves the title, name and routes for both devices', function () {
         ->assertSee('You have changes to save.')
         ->call('save')
         ->assertHasNoErrors()
-        ->assertSee('Saved. Both devices');
+        ->assertSee('Saved. Your devices');
 
     expect(app(SchoolStore::class)->settings()->stops['out'])->toBe(['naptan_id' => '490000007F', 'name' => 'Angel', 'letter' => 'F', 'heading' => 'To town', 'routes' => ['19', '38']])
         ->and(app(StopList::class)->forR1(Slot::Morning, Direction::Outward)->name)->toBe('Angel');

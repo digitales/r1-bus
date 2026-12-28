@@ -7,7 +7,7 @@
     $open = $form['periods'][$selected] ?? null;
 @endphp
 <form wire:submit="save" class="space-y-8">
-    <x-section title="Timeline" class="border-t-0! pt-0!" hint="What the X4 Pro shows through a school day. Drag a block to move it, or its edges to make it longer. Press a gap to add a block there. Gaps fill themselves.">
+    <x-section title="A school day" class="border-t-0! pt-0!" :hint="($hasReader ? 'What comes first on your dashboard, and what the X4 Pro shows.' : 'What comes first on your dashboard, by the time of day.').' Drag a block to move it, or its edges to make it longer. Press a gap to add a block there.'.($hasReader ? ' Gaps fill themselves.' : '')">
         <div class="grid items-start gap-x-10 gap-y-6 md:grid-cols-[1fr_--spacing(72)]">
             <div x-data="dayTimeline" x-on:pointerdown="grab" x-on:keydown="nudge" data-from="{{ $timeline['from'] }}" data-to="{{ $timeline['to'] }}"
                 class="timeline relative ml-12" style="height: calc({{ $timeline['to'] - $timeline['from'] }} * var(--minute))">
@@ -19,9 +19,9 @@
 
                 @foreach ($timeline['gaps'] as $gap)
                     <button type="button" wire:key="gap-{{ $gap['start'] }}" x-on:click="add($event, {{ $gap['start'] }}, {{ $gap['end'] }})" style="{{ $place($gap['start'], $gap['end']) }}"
-                        aria-label="Add a block between {{ $clock($gap['start']) }} and {{ $clock($gap['end']) }}, now {{ $gap['label'] }}"
+                        aria-label="Add a block between {{ $clock($gap['start']) }} and {{ $clock($gap['end']) }}{{ $hasReader ? ', now '.$gap['label'] : '' }}"
                         class="timeline-gap group">
-                        <span class="truncate">{{ $gap['label'] }}</span>
+                        <span class="truncate">{{ $hasReader ? $gap['label'] : '' }}</span>
                         <x-icon name="plus" class="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
                     </button>
                 @endforeach
@@ -33,7 +33,7 @@
                         <span data-edge="start"></span>
                         <span class="shrink-0 font-medium tabular-nums" data-time>{{ $block['time'] }}</span>
                         <span class="min-w-0 truncate">{{ $block['label'] }}{{ $block['every_day'] ? ', every day' : '' }}</span>
-                        @if ($block['check'] !== '')
+                        @if ($hasReader && $block['check'] !== '')
                             <span class="ml-auto shrink-0 max-sm:sr-only">every {{ $block['check'] }} min</span>
                         @endif
                         <span data-edge="end"></span>
@@ -44,7 +44,7 @@
 
             <div class="md:sticky md:top-6">
                 @if ($open === null)
-                    <p class="text-base/6 text-pretty text-neutral-600 sm:text-sm/6">{{ $form['periods'] ? 'Pick a block to change what it shows, its exact times and how often the X4 Pro checks.' : 'No blocks yet. Press the timeline to add one.' }}</p>
+                    <p class="text-base/6 text-pretty text-neutral-600 sm:text-sm/6">{{ $form['periods'] ? 'Pick a block to change what it shows'.($hasReader ? ', its exact times and how often the X4 Pro checks.' : ' and its exact times.') : 'No blocks yet. Press the timeline to add one.' }}</p>
                 @else
                     <div wire:key="editor-{{ $selected }}" class="space-y-4 rounded-lg p-4 ring-1 ring-neutral-950/10">
                         <div>
@@ -52,6 +52,8 @@
                             <div class="mt-1">
                                 <x-select id="block-view" name="block-view" wire:model.live="form.periods.{{ $selected }}.view">
                                     @foreach (ReaderView::cases() as $view)
+                                        {{-- The dashboard has the school views all day. --}}
+                                        @continue(! $hasReader && ! $view->isTravel() && $open['view'] !== $view->value)
                                         <option value="{{ $view->value }}">{{ $view->label() }}</option>
                                     @endforeach
                                 </x-select>
@@ -89,6 +91,7 @@
                             <x-field label="From" model="form.periods.{{ $selected }}.start" type="time" wire:change="$refresh" />
                             <x-field label="Until" model="form.periods.{{ $selected }}.end" type="time" wire:change="$refresh" />
                         </div>
+                        @if ($hasReader)
                         <div>
                             <label for="block-check" class="text-base/6 font-medium sm:text-sm/6">Check for changes</label>
                             <div class="mt-1">
@@ -105,6 +108,7 @@
                             </p>
                             <x-error for="form.periods.{{ $selected }}.check_minutes" />
                         </div>
+                        @endif
                         <label class="flex items-center gap-2 text-base/6 sm:text-sm/6">
                             <input type="checkbox" name="block-follows" wire:model.live="form.periods.{{ $selected }}.follows_finish" class="size-5 accent-neutral-950 sm:size-4">
                             Moves with an early finish

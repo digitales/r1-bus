@@ -38,6 +38,10 @@ class TermLookup extends Component
 
     public ?string $problem = null;
 
+    /** Whether this is in the setup, which has no calendar. */
+    #[Locked]
+    public bool $inSetup = false;
+
     public function mount(SchoolStore $store): void
     {
         ['school' => $this->school, 'page' => $page] = $store->termSource();
@@ -86,14 +90,14 @@ class TermLookup extends Component
         }
 
         $store->saveTermSource($school, null);
-        $this->reset();
+        $this->resetExcept('inSetup');
         $this->school = $school;
     }
 
     public function forget(SchoolStore $store): void
     {
         $store->saveTermSource(null, null);
-        $this->reset();
+        $this->resetExcept('inSetup');
     }
 
     public function lookUp(SchoolStore $store, SchoolFinder $finder, TermDates $dates): void
@@ -115,7 +119,7 @@ class TermLookup extends Component
         }
 
         $store->saveTermSource($this->school, $page !== '' ? $page : null);
-        $this->dispatch('term-dates-found', terms: $this->found['terms'], closed: array_column($this->found['closed'], 'date'))->to(SchoolDetails::class);
+        $this->dispatch('term-dates-found', terms: $this->found['terms'], closed: array_column($this->found['closed'], 'date'))->to($this->inSetup ? Setup::class : SchoolDetails::class);
     }
 
     public function render(): View

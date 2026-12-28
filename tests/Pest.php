@@ -4,9 +4,11 @@ use App\Accounts\CurrentHousehold;
 use App\Accounts\Households;
 use App\Accounts\People;
 use App\Data\Stop;
+use App\Enums\Device;
 use App\Enums\Direction;
 use App\Enums\Slot;
 use App\School\SchoolStore;
+use App\Services\Devices;
 use App\Services\DeviceToken;
 use App\Services\HostLookup;
 use App\Services\StopList;
@@ -51,6 +53,16 @@ function tflPrediction(string $line, string $destination, DateTimeInterface $exp
 function deviceUrl(string $path = ''): string
 {
     return '/r1/'.app(DeviceToken::class)->current().$path;
+}
+
+/**
+ * Say the household has these, as on the devices page.
+ */
+function haveDevices(Device ...$devices): void
+{
+    foreach ($devices ?: Device::cases() as $device) {
+        app(Devices::class)->choose($device, true);
+    }
 }
 
 /**

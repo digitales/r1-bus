@@ -62,6 +62,24 @@ final readonly class SchoolYear
         return $day->format('m-d') >= '08-15' ? $day->year : $day->year - 1;
     }
 
+    /**
+     * Looked-up terms replace the ones in the time they cover, and the rest stay.
+     *
+     * @param  list<array{start: string, end: string}>  $terms
+     * @param  non-empty-list<array{start: string, end: string}>  $found
+     * @return list<array{start: string, end: string}> in order
+     */
+    public static function mergeTerms(array $terms, array $found): array
+    {
+        $from = min(array_column($found, 'start'));
+        $until = max(array_column($found, 'end'));
+        $others = array_filter($terms, fn (array $term) => $term['end'] !== '' && ($term['end'] < $from || $term['start'] > $until));
+
+        return collect([...$others, ...$found])
+            ->map(fn (array $term) => ['start' => $term['start'], 'end' => $term['end']])
+            ->sortBy('start')->values()->all();
+    }
+
     public function name(): string
     {
         return $this->year.' to '.($this->year + 1);

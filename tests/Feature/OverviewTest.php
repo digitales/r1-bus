@@ -15,6 +15,7 @@ beforeEach(function () {
 });
 
 it('lists what a new install still needs', function () {
+    haveDevices();
     config(['services.openrouter.key' => null]);
 
     Livewire::test(Overview::class)
@@ -50,6 +51,7 @@ it('moves on to the next school day after the last buses', function () {
 });
 
 it('counts the emails that are waiting', function () {
+    haveDevices();
     $email = ['subject' => '', 'text' => '', 'from' => '', 'sent_at' => 0, 'received_at' => now()->getTimestamp(), 'attachments' => 0, 'problem' => null, 'extraction' => null];
     app(SchoolStore::class)->saveEmail(['id' => 'a', 'status' => 'review'] + $email);
     app(SchoolStore::class)->saveEmail(['id' => 'b', 'status' => 'failed'] + $email);

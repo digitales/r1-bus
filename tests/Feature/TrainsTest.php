@@ -169,7 +169,9 @@ it('explains how to get a key until there is one', function () {
     config(['services.national_rail.key' => null]);
     app(TrainStore::class)->add(journey());
 
-    Livewire::test(TrainJourneys::class)->assertSee('NATIONAL_RAIL_API_KEY')->assertSee('Times show here once the key is set.');
+    // Only the owner can do anything about it.
+    Livewire::test(TrainJourneys::class)->assertDontSee('NATIONAL_RAIL_API_KEY');
+    Livewire::actingAs(makeAdmin())->test(TrainJourneys::class)->assertSee('NATIONAL_RAIL_API_KEY')->assertSee('Times show here once train times are switched on.');
 });
 
 /** School settings with a train block from 08:20 to 09:00, and that journey saved. */

@@ -35,7 +35,7 @@
                 <x-field class="flex-1" label="Invite someone by email" model="email" type="email" autocomplete="off" placeholder="grandma@example.com" />
                 <x-button type="submit" variant="primary" size="md">Make a link</x-button>
             </form>
-            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Someone who forgot their password needs a new sign-in link too. Removing someone does not change the Rabbit R1 link or the X4 Pro's token, so replace those too if they had them.</p>
+            <p class="mt-2 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Someone who forgot their password needs a new sign-in link too.{{ app(App\Services\Devices::class)->all() === [] ? '' : ' Removing someone does not change the links your devices use, so replace those too if they had them.' }}</p>
         @else
             <p class="mt-4 text-base/6 text-neutral-600 sm:text-sm/6">Only the organiser can invite or remove people.</p>
         @endif

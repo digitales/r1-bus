@@ -65,17 +65,18 @@ it('refuses a time that is not one, and visitors', function () {
 });
 
 it('previews both screens at a picked time on the overview', function () {
+    haveDevices();
     app(SchoolStore::class)->saveSettings(schoolSettings());
 
     Livewire::test(Overview::class)
-        ->assertSee('On the screens now')
+        ->assertSee('On your devices now')
         ->call('show', '2026-10-05', '10:00')
-        ->assertDontSee('On the screens now')
-        ->assertSee('On the screens, Monday 5 October 2026, 10:00')
+        ->assertDontSee('On your devices now')
+        ->assertSee('On your devices, Monday 5 October 2026, 10:00')
         ->assertSee(json_encode(route('r1.preview.arrivals', ['at' => '2026-10-05T10:00'])))
         ->assertSee(route('r1.preview', ['date' => '2026-10-05', 'time' => '10:00']))
         ->call('now')
-        ->assertSee('On the screens now');
+        ->assertSee('On your devices now');
 
     Livewire::withoutLazyLoading()->test(ReaderPreview::class, ['moment' => '2026-10-05 10:00'])
         ->assertSee('Week of 5 October')

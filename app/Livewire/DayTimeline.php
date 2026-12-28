@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Enums\Device;
 use App\Enums\ReaderView;
 use App\School\DayPlan;
 use App\School\SchoolSettings;
 use App\School\SchoolStore;
+use App\Services\Devices;
 use App\Services\StopList;
 use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
@@ -14,7 +16,8 @@ use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * What the X4 Pro shows through a school day, as blocks on a timeline.
+ * When the household travels on a school day, as blocks on a timeline. The
+ * dashboard puts what is on now first, and the X4 Pro shows it.
  */
 class DayTimeline extends Component
 {
@@ -34,7 +37,7 @@ class DayTimeline extends Component
         $this->form = $this->saved($store);
     }
 
-    public function save(SchoolStore $store): void
+    public function save(SchoolStore $store, Devices $devices): void
     {
         $this->notice = null;
         $this->resetValidation();
@@ -57,18 +60,25 @@ class DayTimeline extends Component
         }
 
         $this->form = $this->saved($store);
-        $this->notice = 'Saved. The X4 Pro uses this at its next refresh.';
+        $this->notice = $devices->savedNotice();
     }
 
     /**
      * Add a block to the timeline and open it.
      */
-    public function addBlock(StopList $stops, string $start, string $end): void
+    public function addBlock(StopList $stops, TrainStore $trains, Devices $devices, string $start, string $end): void
     {
         $stop = (string) array_key_first($stops->all());
-        $view = $stop === '' ? ReaderView::Week : ReaderView::Buses;
+        $journey = (string) array_key_first($trains->journeys());
+        $view = match (true) {
+            $stop !== '' => ReaderView::Buses,
+            // Only the reader has the school week.
+            $devices->has(Device::Reader) => ReaderView::Week,
+            $journey !== '' => ReaderView::Trains,
+            default => ReaderView::Buses,
+        };
 
-        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop] + ['journey' => '', 'follows_finish' => false, 'every_day' => false, 'check_minutes' => ''];
+        $this->form['periods'][] = ['start' => $start, 'end' => $end, 'view' => $view->value, 'stop' => $stop, 'journey' => $view === ReaderView::Trains ? $journey : ''] + ['follows_finish' => false, 'every_day' => false, 'check_minutes' => ''];
         $this->selected = array_key_last($this->form['periods']);
         $this->notice = null;
     }
@@ -82,9 +92,10 @@ class DayTimeline extends Component
         $this->resetValidation();
     }
 
-    public function render(SchoolStore $store, StopList $stops, TrainStore $trains): View
+    public function render(SchoolStore $store, StopList $stops, TrainStore $trains, Devices $devices): View
     {
         return view('livewire.day-timeline', [
+            'hasReader' => $devices->has(Device::Reader),
             'stops' => $stops->all(),
             'journeys' => $trains->journeys(),
             'timeline' => $this->timeline($stops->all(), $trains->journeys()),

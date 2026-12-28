@@ -3,7 +3,7 @@
 namespace App\Services;
 
 /**
- * The R1's token, in one JSON file on the default disk. An older file can also
+ * The R1's token and which devices the household has, in one JSON file on the default disk. An older file can also
  * hold the R1's stops, see StopList, and the one login there was, see People.
  */
 final class BusStore
@@ -29,5 +29,23 @@ final class BusStore
     public function setDeviceToken(string $token): void
     {
         $this->json->write(fn (array $data) => ['device_token' => $token] + $data);
+    }
+
+    /**
+     * @return list<string>|null null until someone has said, see Devices
+     */
+    public function devices(): ?array
+    {
+        $devices = $this->json->read()['devices'] ?? null;
+
+        return is_array($devices) ? array_values($devices) : null;
+    }
+
+    /**
+     * @param  list<string>  $devices
+     */
+    public function setDevices(array $devices): void
+    {
+        $this->json->write(fn (array $data) => ['devices' => $devices] + $data);
     }
 }
