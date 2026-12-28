@@ -22,7 +22,7 @@ test('posts the parsed email with the secret', async () => {
     let sent;
     globalThis.fetch = async (url, init) => { sent = { url, init }; return new Response('{}', { status: 202 }); };
 
-    await worker.email({ raw, from: 'me@home.test' }, env);
+    await worker.email({ raw, from: 'me@home.test', to: 'school+abc@example.test' }, env);
 
     assert.equal(sent.url, 'https://site.test/api/inbound/school-email');
     assert.equal(sent.init.headers.Authorization, 'Bearer s3cret');
@@ -30,6 +30,7 @@ test('posts the parsed email with the secret', async () => {
     assert.equal(body.message_id, '<abc@school.test>');
     assert.equal(body.from, 'office@school.test');
     assert.equal(body.envelope_from, 'me@home.test');
+    assert.equal(body.to, 'school+abc@example.test');
     assert.equal(body.subject, 'Next week – Reception');
     assert.equal(body.text, 'Focus book: A made-up book');
     assert.equal(new Date(body.date).toISOString(), '2026-10-09T14:00:00.000Z');
@@ -42,15 +43,28 @@ test('throws when the site refuses the email', async () => {
     await assert.rejects(worker.email({ raw, from: 'me@home.test' }, env), /401/);
 });
 
+test('sends back an email for an address nobody has', async () => {
+    const answers = [[JSON.stringify({ status: 'unknown_address' }), 404], ['<h1>Not found</h1>', 404]];
+    globalThis.fetch = async () => { const [body, status] = answers.shift(); return new Response(body, { status }); };
+    let reason;
+    const message = { raw, from: 'me@home.test', to: 'school+wrong@example.test', setReject: (why) => { reason = why; } };
+
+    await worker.email(message, env);
+    assert.match(reason, /no such address/);
+
+    // Any other 404 is a fault, not a wrong address.
+    await assert.rejects(worker.email(message, env), /404/);
+});
+
 test('reads HTML when there is no text part', () => {
-    const body = payload({ html: '<style>p{color:red}</style><p>Bring &pound;1&nbsp;on Friday</p><ul><li>Hat</li><li>Coat &#38; scarf</li></ul>' }, '', 'id-1');
+    const body = payload({ html: '<style>p{color:red}</style><p>Bring &pound;1&nbsp;on Friday</p><ul><li>Hat</li><li>Coat &#38; scarf</li></ul>' }, '', '', 'id-1');
 
     assert.equal(body.text, 'Bring £1 on Friday\nHat\nCoat & scarf');
     assert.equal(body.message_id, 'id-1');
 });
 
 test('counts attached files but not inline pictures', () => {
-    assert.equal(payload({ text: 'x', attachments: [{ disposition: 'attachment' }, { disposition: 'inline' }] }, '', '').attachments, 1);
+    assert.equal(payload({ text: 'x', attachments: [{ disposition: 'attachment' }, { disposition: 'inline' }] }, '', '', '').attachments, 1);
 });
 
 test('survives odd character codes', () => {
