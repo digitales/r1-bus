@@ -8,12 +8,12 @@
 <form wire:submit="save" class="space-y-12">
     <x-section title="School" class="border-t-0! pt-0!">
         <div class="grid max-w-xl items-start gap-6 sm:grid-cols-2">
-            <x-field label="Class" model="form.class" hint="Shown above the week on the X4 Pro." />
+            <x-field label="Class" model="form.class" :hint="$hasReader ? 'Shown above the week on the X4 Pro.' : null" />
             <x-field label="Normal finish time" model="form.normal_finish" type="time" />
         </div>
     </x-section>
 
-    <x-section title="Term dates" hint="Out of term the X4 Pro only says when school is back. Leave past terms in, so School weeks knows which days had school.">
+    <x-section title="Term dates" hint="These say which days have school. Leave past terms in, so School weeks knows which days had school.">
         <livewire:term-lookup key="term-lookup" />
 
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -123,7 +123,7 @@
                 </li>
             @endforeach
             @if (! $terms && ! $unplaced)
-                <li class="py-2.5 text-neutral-600">No terms in this school year yet. {{ $form['terms'] ? '' : 'The X4 Pro stays blank until you add one.' }}</li>
+                <li class="py-2.5 text-neutral-600">No terms in this school year yet. {{ $form['terms'] ? '' : 'Look them up above, or add one.' }}</li>
             @endif
         </ul>
 

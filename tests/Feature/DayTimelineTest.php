@@ -43,6 +43,7 @@ it('keeps the shared stops when the timeline is saved', function () {
 });
 
 it('adds a block to an empty timeline, with a stop when there is one', function () {
+    haveDevices();
     Livewire::test(DayTimeline::class)->call('addBlock', '08:20', '09:00')->assertSet('form.periods.0.view', 'week');
 
     app(StopList::class)->add(['naptan_id' => '490000007F', 'name' => 'Angel Station', 'stop_letter' => 'F', 'towards' => 'Holborn']);
@@ -63,6 +64,7 @@ it('removes a block', function () {
 });
 
 it('saves what a block shows and how often the reader checks', function () {
+    haveDevices();
     app(SchoolStore::class)->saveSettings(schoolSettings());
 
     Livewire::test(DayTimeline::class)

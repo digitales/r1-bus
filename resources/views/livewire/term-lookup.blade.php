@@ -58,7 +58,7 @@
     @if ($found)
         <div class="mt-4 border-t border-neutral-950/10 pt-4 text-base/6 sm:text-sm/6" role="status">
             <p class="font-medium">Found {{ count($found['terms']) }} {{ Str::plural('term', count($found['terms'])) }} and {{ count($found['closed']) }} {{ Str::plural('day', count($found['closed'])) }} off</p>
-            <p class="text-neutral-600">They are on the calendar below. Check them, then press Save. Read from:</p>
+            <p class="text-neutral-600">{{ $inSetup ? 'Check them against the school\'s own list. Read from:' : 'They are on the calendar below. Check them, then press Save. Read from:' }}</p>
             <ul role="list" class="mt-1 space-y-1">
                 @foreach ($found['pages'] as $address)
                     <li><a href="{{ $address }}" target="_blank" rel="noreferrer" class="wrap-anywhere underline underline-offset-2">{{ $address }}</a></li>

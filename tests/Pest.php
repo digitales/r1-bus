@@ -4,9 +4,11 @@ use App\Accounts\CurrentHousehold;
 use App\Accounts\Households;
 use App\Accounts\People;
 use App\Data\Stop;
+use App\Enums\Device;
 use App\Enums\Direction;
 use App\Enums\Slot;
 use App\School\SchoolStore;
+use App\Services\Devices;
 use App\Services\DeviceToken;
 use App\Services\HostLookup;
 use App\Services\StopList;
@@ -90,6 +92,16 @@ function makeAdmin(string $email = 'ross@example.com', string $password = 'corre
     app(People::class)->setOwner($email, Hash::make($password));
 
     return Auth::getProvider()->retrieveByCredentials(['email' => $email]);
+}
+
+/**
+ * Say the household has these, as on the devices page.
+ */
+function haveDevices(Device ...$devices): void
+{
+    foreach ($devices ?: Device::cases() as $device) {
+        app(Devices::class)->choose($device, true);
+    }
 }
 
 /**

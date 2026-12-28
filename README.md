@@ -30,15 +30,18 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
 - `/d/<link>` is a person's own dashboard: the next buses and trains, and the days ahead. `/dashboard` leads to it. See [People and households](#people-and-households).
-- `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
+- `/setup` takes a new household through its school, stops and travel times. Its organiser lands there after joining.
+- `/admin` shows what needs doing, the household's devices now or at a time you pick, and the next school day.
 - `/admin/reminders` is where you add your own reminders, for one day or every week.
 - `/admin/people` is where people are invited and removed.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
-- `/admin/buses` holds the bus stops that both devices choose from.
+- `/admin/buses` holds the bus stops that the dashboard shows and the devices choose from.
 - `/admin/trains` keeps the train journeys and shows their next departures.
-- `/admin/reader` is the X4 Pro: its timeline, school screen, preview and set up, each on its own tab.
+- `/admin/day` is the timeline of a school day: which buses, trains or school screen come first, and when.
+- `/admin/devices` says whether the household has an X4 Pro or an R1. The admin leaves out the ones it does not have.
+- `/admin/reader/layout` is the X4 Pro: its school screen, preview and set up, each on its own tab.
 - `/admin/r1` chooses the stops the R1 shows, and has its link. `/admin/r1/preview` shows its screen at any date and time.
 
 `x-reader-screen` draws the reader's screen from the same data the reader gets. If you change the drawing in `reader/app/lib/screen.lua`, change `resources/views/components/reader-screen.blade.php` too.
@@ -61,7 +64,7 @@ Locally `people.json`, `bus.json`, `stops.json`, `school.json` and the rest are 
 
 `npm run build` makes the styles for the home page and the admin. While working on them, run `npm run dev` instead.
 
-Then open `http://localhost:8000/login`, sign in, add your stops under Bus times, then choose them under Rabbit R1. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
+Then open `http://localhost:8000/login`, sign in, add your stops under Bus times, then add the Rabbit R1 under Devices and choose them there. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
 
 `TFL_APP_KEY` in `.env` is optional locally. TfL rate limits requests without a key, so set one in production. Keys are free from the [TfL API portal](https://api-portal.tfl.gov.uk/).
 
@@ -155,7 +158,7 @@ The same app can feed an Xteink X4 Pro. The reader shows buses at the start and 
 | After the last bus or train block, if tomorrow is a school day | What tomorrow needs |
 | Weekends and holidays, and the evening before them | The next school day and the rest of its week, with anything on today or tomorrow first, or trains inside a block marked for every day |
 
-Set the blocks on the timeline at `/admin/reader`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
+Set the blocks on the timeline at `/admin/day`. Each can also say how often the reader checks. Left alone, that is every minute for buses, up to every 5 minutes for trains, up to every 30 minutes in the rest of the school day and up to every hour otherwise. It always checks when a block starts or ends.
 
 An approved early finish moves the blocks marked for it by the same amount.
 

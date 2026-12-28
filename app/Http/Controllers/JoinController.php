@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Accounts\People;
+use App\School\FirstSteps;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ class JoinController extends Controller
         return view('join', ['token' => $token, 'person' => $people->invited($token)]);
     }
 
-    public function store(Request $request, People $people, string $token): RedirectResponse
+    public function store(Request $request, People $people, FirstSteps $steps, string $token): RedirectResponse
     {
         // The hash looks at no more than 72 characters.
         $password = $request->validate(['password' => ['required', 'string', 'min:12', 'max:72', 'confirmed']])['password'];
@@ -34,6 +35,7 @@ class JoinController extends Controller
         Auth::login(Auth::getProvider()->retrieveByCredentials(['email' => $people->find($id)['email']]));
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard');
+        // Only the organiser of a new household has everything still to do.
+        return redirect()->route(Auth::user()->organiser && $steps->needed() ? 'setup' : 'dashboard');
     }
 }

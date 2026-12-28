@@ -1,5 +1,7 @@
 <div class="space-y-12" wire:poll.60s.visible>
-    @if (! $hasKey)
+    @if (! $hasKey && ! auth()->user()?->owner)
+        <p class="rounded-lg bg-amber-50 px-4 py-3 text-base/6 text-amber-950 sm:text-sm/6">Train times are not switched on for this site yet. You can add journeys now, and their times will show once they are.</p>
+    @elseif (! $hasKey)
         <div class="rounded-lg bg-amber-50 px-4 py-3 text-base/6 text-amber-950 sm:text-sm/6">
             <p class="font-medium">Train times need a free National Rail key.</p>
             <ol class="mt-2 list-decimal space-y-1 pl-5">
@@ -35,7 +37,7 @@
                 @if ($hasKey)
                     <x-banner kind="error">{{ $board['problem'] }}</x-banner>
                 @else
-                    <p class="text-base/6 text-neutral-600 sm:text-sm/6">Times show here once the key is set.</p>
+                    <p class="text-base/6 text-neutral-600 sm:text-sm/6">Times show here once train times are switched on.</p>
                 @endif
             @elseif ($board['departures']->trains === [])
                 <p class="text-base/6 text-neutral-600 sm:text-sm/6">No direct trains in the next {{ config('trains.look_ahead_minutes') / 60 }} hours.</p>

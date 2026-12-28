@@ -1,6 +1,10 @@
 <div class="space-y-12">
     <div>
-        <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Your own reminders, shown on the X4 Pro with the ones from school emails. A new one appears the next time the reader checks, which can take up to an hour. <a href="{{ route('reader.preview') }}" class="font-medium text-neutral-950 underline">See any day on the preview</a>.</p>
+        <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Your own reminders, shown on your dashboard with the ones from school emails.
+            @if (app(App\Services\Devices::class)->has(App\Enums\Device::Reader))
+                The X4 Pro shows a new one the next time it checks, which can take up to an hour. <a href="{{ route('reader.preview') }}" class="font-medium text-neutral-950 underline">See any day on the preview</a>.
+            @endif
+        </p>
 
         <form wire:submit="save" class="mt-6 max-w-xl space-y-4">
             <h2 class="text-lg/7 font-semibold sm:text-base/6">{{ $editing ? 'Change a reminder' : 'Add a reminder' }}</h2>

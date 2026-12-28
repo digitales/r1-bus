@@ -2,6 +2,7 @@
 
 use App\Exceptions\LookupFailed;
 use App\Livewire\SchoolDetails;
+use App\Livewire\Setup;
 use App\Livewire\TermLookup;
 use App\School\SchoolStore;
 use App\School\TermPage;
@@ -174,6 +175,19 @@ it('puts the dates on the calendar to be saved', function () {
             terms: [['start' => '2026-09-02', 'end' => '2026-10-23', 'warning' => null], ['start' => '2027-01-04', 'end' => '2027-02-12', 'warning' => null], ['start' => '2027-04-12', 'end' => '2027-05-28', 'warning' => null]],
             closed: ['2027-01-22', '2027-05-03'])
         ->assertSee('press Save');
+});
+
+it('gives the dates to the setup when it is part of that, also after changing school', function () {
+    fakeSites();
+    lookupFor();
+    $school = app(SchoolStore::class)->termSource()['school'];
+
+    Livewire::test(TermLookup::class, ['inSetup' => true])->call('forget')->assertSet('inSetup', true);
+    app(SchoolStore::class)->saveTermSource($school, null);
+
+    Livewire::test(TermLookup::class, ['inSetup' => true])->call('lookUp')
+        ->assertDispatchedTo(Setup::class, 'term-dates-found')
+        ->assertDontSee('press Save');
 });
 
 it('replaces only the terms it covers and keeps days off', function () {

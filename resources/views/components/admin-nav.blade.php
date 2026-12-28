@@ -1,5 +1,6 @@
 @php
     $waiting = collect(app(\App\School\SchoolStore::class)->emails())->whereIn('status', ['review', 'failed'])->count();
+    $devices = app(\App\Services\Devices::class);
     $groups = [
         '' => [
             ['admin', 'Overview', 'home', null],
@@ -12,12 +13,14 @@
             ['school', 'School and term dates', 'calendar', null],
         ],
         'Times' => [
+            ['day', 'Your day', 'sun', null],
             ['buses', 'Bus times', 'clock', null],
             ['trains', 'Train times', 'ticket', null],
         ],
         'Devices' => [
-            ['reader', 'Xteink X4 Pro', 'book-open', null],
-            ['r1', 'Rabbit R1', 'device-phone-mobile', null],
+            ...($devices->has(\App\Enums\Device::Reader) ? [['reader', 'Xteink X4 Pro', 'book-open', null]] : []),
+            ...($devices->has(\App\Enums\Device::R1) ? [['r1', 'Rabbit R1', 'device-phone-mobile', null]] : []),
+            ['devices', $devices->all() === [] ? 'Add a device' : 'Your devices', 'plus', null],
         ],
     ];
 @endphp

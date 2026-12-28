@@ -2,11 +2,13 @@
 
 namespace App\Livewire;
 
+use App\Enums\Device;
 use App\Enums\Direction;
 use App\Enums\Slot;
 use App\Livewire\Concerns\PicksMoment;
 use App\School\SchoolCalendar;
 use App\School\SchoolStore;
+use App\Services\Devices;
 use App\Services\StopList;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -18,7 +20,7 @@ class Overview extends Component
 {
     use PicksMoment;
 
-    public function render(SchoolStore $school, StopList $stops): View
+    public function render(SchoolStore $school, StopList $stops, Devices $devices): View
     {
         $now = CarbonImmutable::now(config('bus.timezone'));
         $today = $now->startOfDay();
@@ -34,7 +36,9 @@ class Overview extends Component
         }
 
         return view('livewire.overview', [
-            'todo' => $this->todo($school, $stops, $schoolDay !== null),
+            'todo' => $this->todo($school, $stops, $devices, $schoolDay !== null),
+            'hasReader' => $devices->has(Device::Reader),
+            'hasR1' => $devices->has(Device::R1),
             'today' => $today,
             'schoolDay' => $schoolDay,
             'periods' => $periods,
@@ -66,13 +70,13 @@ class Overview extends Component
      *
      * @return list<array{text: string, action: string, route: string}>
      */
-    private function todo(SchoolStore $school, StopList $stops, bool $hasSchoolDay): array
+    private function todo(SchoolStore $school, StopList $stops, Devices $devices, bool $hasSchoolDay): array
     {
         $emails = collect($school->emails())->countBy('status');
         $todo = [];
 
         if ($count = $emails->get('review')) {
-            $todo[] = ['text' => $count.' school '.Str::plural('email', $count).' to check before '.($count === 1 ? 'it goes' : 'they go').' on the X4 Pro', 'action' => 'Check', 'route' => 'emails'];
+            $todo[] = ['text' => $count.' school '.Str::plural('email', $count).' to check before '.($count === 1 ? 'it goes' : 'they go').($devices->has(Device::Reader) ? ' on the X4 Pro' : ' on your dashboard'), 'action' => 'Check', 'route' => 'emails'];
         }
 
         if ($count = $emails->get('failed')) {
@@ -80,12 +84,12 @@ class Overview extends Component
         }
 
         if (! $hasSchoolDay) {
-            $todo[] = ['text' => 'No school days ahead, so the X4 Pro has nothing to show. Add the term dates', 'action' => 'Add dates', 'route' => 'school'];
+            $todo[] = ['text' => 'No school days ahead. Add the term dates to see what each day needs', 'action' => 'Add dates', 'route' => 'school'];
         }
 
         $missing = count(Slot::cases()) * count(Direction::cases()) - count(Arr::flatten($stops->assigned()));
 
-        if ($missing > 0) {
+        if ($missing > 0 && $devices->has(Device::R1)) {
             $todo[] = ['text' => $missing.' of the R1\'s 4 stops '.($missing === 1 ? 'is' : 'are').' not set', 'action' => 'Choose stops', 'route' => 'r1'];
         }
 

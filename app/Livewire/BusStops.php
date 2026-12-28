@@ -2,40 +2,33 @@
 
 namespace App\Livewire;
 
-use App\Exceptions\TflUnavailable;
+use App\Livewire\Concerns\FindsStops;
 use App\School\SchoolStore;
+use App\Services\Devices;
 use App\Services\StopList;
-use App\Services\TflClient;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * The bus stops both devices choose from. Adding and removing save at once,
+ * The bus stops the dashboard shows and the devices choose from. Adding and removing save at once,
  * the text fields save together.
  */
 class BusStops extends Component
 {
+    use FindsStops;
+
     /** @var list<array{key: string, heading: string, name: string, routes: string}> */
     public array $form = [];
 
-    public string $query = '';
-
-    public ?string $searched = null;
-
-    public ?string $problem = null;
-
     public ?string $notice = null;
-
-    /** @var list<array{naptan_id: string, name: string, stop_letter: ?string, towards: ?string}> */
-    public array $found = [];
 
     public function mount(StopList $stops): void
     {
         $this->form = $this->rows($stops);
     }
 
-    public function save(StopList $stops): void
+    public function save(StopList $stops, Devices $devices): void
     {
         $this->resetValidation();
         $this->reset('notice');
@@ -66,39 +59,12 @@ class BusStops extends Component
         }
 
         $this->form = $this->rows($stops);
-        $this->notice = 'Saved. Both devices use this at their next refresh.';
-    }
-
-    public function search(TflClient $tfl): void
-    {
-        $query = trim($this->query);
-        $this->clearSearch();
-        $this->query = $query;
-
-        if ($query === '') {
-            $this->problem = 'Type a stop name to search.';
-
-            return;
-        }
-
-        try {
-            $this->found = $tfl->searchStops($query);
-        } catch (TflUnavailable) {
-            $this->problem = 'TfL is not answering. Try again in a moment.';
-
-            return;
-        }
-
-        if ($this->found === []) {
-            $this->problem = "No stops found for \"{$query}\". Check the spelling or try a nearby landmark.";
-        }
-
-        $this->searched = $query;
+        $this->notice = $devices->all() === [] ? 'Saved.' : 'Saved. Your devices use this at their next refresh.';
     }
 
     public function add(StopList $stops, string $naptanId): void
     {
-        $stop = array_find($this->found, fn (array $stop) => $stop['naptan_id'] === $naptanId);
+        $stop = $this->offered($naptanId);
 
         if ($stop === null) {
             return;
@@ -108,7 +74,7 @@ class BusStops extends Component
         // Only the new row, so changes typed into the others are kept.
         $this->form[] = array_find($this->rows($stops), fn (array $row) => $row['key'] === $key);
         $this->clearSearch();
-        $this->notice = "Added {$stop['name']}. Choose it on a device's page to show it.";
+        $this->notice = "Added {$stop['name']}. It is on your dashboard.";
     }
 
     public function remove(StopList $stops, SchoolStore $school, string $key): void
@@ -125,14 +91,10 @@ class BusStops extends Component
         $this->resetValidation();
     }
 
-    public function clearSearch(): void
-    {
-        $this->reset('query', 'searched', 'problem', 'found');
-    }
-
-    public function render(StopList $stops, SchoolStore $school): View
+    public function render(StopList $stops, SchoolStore $school, Devices $devices): View
     {
         return view('livewire.bus-stops', [
+            'devices' => $devices,
             'stops' => $stops->all(),
             'uses' => $this->uses($stops, $school),
             'unsaved' => $this->form != $this->rows($stops),
@@ -140,7 +102,7 @@ class BusStops extends Component
     }
 
     /**
-     * @return array<string, list<string>> where each stop is shown, by its key
+     * @return array<string, list<string>> what each stop is used for, by its key
      */
     private function uses(StopList $stops, SchoolStore $school): array
     {
@@ -148,7 +110,7 @@ class BusStops extends Component
 
         foreach ($school->settings()?->periods ?? [] as $period) {
             if ($period['stop'] !== null) {
-                $uses[$period['stop']][] = "X4 Pro {$period['start']} to {$period['end']}";
+                $uses[$period['stop']][] = "{$period['start']} to {$period['end']}";
             }
         }
 

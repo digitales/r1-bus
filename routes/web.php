@@ -32,6 +32,7 @@ Route::middleware([KeepPrivate::class, 'throttle:20,1,join'])->group(function ()
 Route::middleware([KeepPrivate::class, 'auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'mine'])->name('dashboard');
     Route::get('/d/{link}', [DashboardController::class, 'show'])->name('dashboard.show');
+    Route::view('/setup', 'setup')->name('setup');
     Route::view('/admin/people', 'people')->name('people');
     Route::view('/admin', 'admin')->name('admin');
     Route::view('/admin/reminders', 'reminders')->name('reminders');
@@ -40,7 +41,10 @@ Route::middleware([KeepPrivate::class, 'auth'])->group(function () {
     Route::view('/admin/school', 'school')->name('school');
     Route::view('/admin/buses', 'bus-stops')->name('buses');
     Route::view('/admin/trains', 'trains')->name('trains');
-    Route::view('/admin/reader', 'reader')->name('reader');
+    Route::view('/admin/day', 'day')->name('day');
+    Route::view('/admin/devices', 'devices')->name('devices');
+    // The timeline was here before it had a page of its own.
+    Route::redirect('/admin/reader', '/admin/reader/layout')->name('reader');
     Route::view('/admin/reader/layout', 'reader-layout')->name('reader.layout');
     Route::view('/admin/reader/setup', 'reader-setup')->name('reader.setup');
     Route::view('/admin/preview', 'reader-preview')->name('reader.preview');

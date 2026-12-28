@@ -119,7 +119,7 @@
         </div>
     @else
         <div>
-            <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Forwarded emails arrive here. The AI reads each one, you check it, and what you approve goes on the X4 Pro.</p>
+            <p class="max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Forwarded emails arrive here. The AI reads each one, you check it, and what you approve goes on {{ $hasReader ? 'your dashboard and the X4 Pro' : 'your dashboard' }}.</p>
             <div class="mt-5 divide-y divide-neutral-950/5 border-y border-neutral-950/10">
                 @forelse ($emails as $item)
                     <div wire:key="email-{{ $item['id'] }}" class="py-4">
@@ -199,7 +199,7 @@
         </x-section>
 
         @if ($events->isNotEmpty() || $weekly)
-            <x-section title="On the X4 Pro" hint="What you have approved so far. Removing something takes it off the X4 Pro at its next refresh.">
+            <x-section title="On your dashboard" :hint="'What you have approved so far.'.($hasReader ? ' Removing something takes it off the X4 Pro at its next refresh.' : '')">
                 <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
                     @foreach ($events as $event)
                         <div class="flex items-center gap-4 py-1.5" wire:key="live-{{ $event['id'] }}">
