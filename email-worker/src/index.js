@@ -102,9 +102,11 @@ export function verified(email, envelopeFrom) {
     };
 }
 
-export function payload(email, envelopeFrom, fallbackId) {
+export function payload(email, envelopeFrom, envelopeTo, fallbackId) {
     return {
         message_id: email.messageId || fallbackId,
+        // The address it was really sent to, which says whose it is. The To header may name anyone.
+        to: envelopeTo || null,
         envelope_from: envelopeFrom || null,
         from: email.from?.address || null,
         subject: email.subject || '',
@@ -132,8 +134,15 @@ export default {
                 Accept: 'application/json',
                 Authorization: `Bearer ${env.INBOUND_SECRET}`,
             },
-            body: JSON.stringify(payload(email, message.from, crypto.randomUUID())),
+            body: JSON.stringify(payload(email, message.from, message.to, crypto.randomUUID())),
         });
+
+        // Told apart from any other 404, so a wrong SITE_URL is not taken for a wrong address.
+        if (response.status === 404 && (await response.json().catch(() => null))?.status === 'unknown_address') {
+            message.setReject('There is no such address.');
+
+            return;
+        }
 
         // Throwing makes Cloudflare report the email as failed, so it is not lost quietly.
         if (!response.ok) {
