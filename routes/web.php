@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\JoinController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ReaderAppController;
 use App\Http\Middleware\EnsureDeviceToken;
+use App\Http\Middleware\KeepPrivate;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['throttle:30,1,device', EnsureDeviceToken::class])
@@ -21,7 +24,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware([KeepPrivate::class, 'throttle:20,1,join'])->group(function () {
+    Route::get('/join/{token}', [JoinController::class, 'create'])->name('join');
+    Route::post('/join/{token}', [JoinController::class, 'store'])->name('join.store');
+});
+
+Route::middleware([KeepPrivate::class, 'auth'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'mine'])->name('dashboard');
+    Route::get('/d/{link}', [DashboardController::class, 'show'])->name('dashboard.show');
+    Route::view('/admin/people', 'people')->name('people');
     Route::view('/admin', 'admin')->name('admin');
     Route::view('/admin/reminders', 'reminders')->name('reminders');
     Route::view('/admin/emails', 'emails')->name('emails');

@@ -20,5 +20,5 @@ it('shows the home page to anyone, with only made-up stops', function () {
 
 it('links to the login, or to admin once signed in', function () {
     $this->get('/')->assertSee('Sign in');
-    $this->actingAs(makeAdmin())->get('/')->assertSee(route('admin'))->assertDontSee('Sign in');
+    $this->actingAs(makeAdmin())->get('/')->assertSee(route('dashboard'))->assertDontSee('Sign in');
 });

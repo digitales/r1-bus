@@ -12,6 +12,10 @@
     --color-ink: #1b1c1a;
 }
 
+[x-cloak] {
+    display: none !important;
+}
+
 /* Text inputs, selects and textareas in the admin. */
 @utility control {
     @apply min-w-0 w-full rounded-md bg-white px-3 py-2 text-base/6 text-neutral-950 ring-1 ring-neutral-950/15 placeholder:text-neutral-500 focus:outline-2 focus:-outline-offset-1 focus:outline-blue-600 aria-invalid:ring-red-600 sm:py-1.5 sm:text-sm/6;
