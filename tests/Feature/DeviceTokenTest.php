@@ -1,5 +1,6 @@
 <?php
 
+use App\Accounts\Households;
 use App\Services\BusStore;
 use App\Services\DeviceToken;
 
@@ -13,15 +14,6 @@ it('creates a long token on first use and keeps it', function () {
         ->and(app(BusStore::class)->deviceToken())->toBe($first);
 });
 
-it('matches only the current token', function () {
-    $tokens = app(DeviceToken::class);
-    $token = $tokens->current();
-
-    expect($tokens->matches($token))->toBeTrue()
-        ->and($tokens->matches('wrong'))->toBeFalse()
-        ->and($tokens->matches(''))->toBeFalse();
-});
-
 it('invalidates the old token when regenerated', function () {
     $tokens = app(DeviceToken::class);
     $old = $tokens->current();
@@ -29,7 +21,7 @@ it('invalidates the old token when regenerated', function () {
     $new = $tokens->regenerate();
 
     expect($new)->not->toBe($old)
-        ->and($tokens->matches($old))->toBeFalse()
-        ->and($tokens->matches($new))->toBeTrue()
+        ->and(app(Households::class)->withDeviceToken($old))->toBeNull()
+        ->and(app(Households::class)->withDeviceToken($new))->toBe(Households::FIRST)
         ->and(app(BusStore::class)->deviceToken())->toBe($new);
 });

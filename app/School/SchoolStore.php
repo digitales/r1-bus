@@ -86,7 +86,12 @@ final class SchoolStore
 
     public function readerToken(): string
     {
-        return $this->json->read()['reader_token'] ?? $this->regenerateReaderToken();
+        return $this->savedReaderToken() ?? $this->regenerateReaderToken();
+    }
+
+    public function savedReaderToken(): ?string
+    {
+        return $this->json->read()['reader_token'] ?? null;
     }
 
     public function regenerateReaderToken(): string

@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\BusStore;
+use App\Accounts\People;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -12,7 +12,7 @@ class MakeAdmin extends Command
     protected $signature = 'bus:make-admin {email}
         {--password= : Skip the prompt, for command runners with no terminal}';
 
-    protected $description = 'Set the admin login, replacing any existing one';
+    protected $description = 'Set the login of whoever runs the site, replacing any earlier one';
 
     public function handle(): int
     {
@@ -34,7 +34,11 @@ class MakeAdmin extends Command
             return self::FAILURE;
         }
 
-        app(BusStore::class)->setAdmin($input['email'], Hash::make($input['password']));
+        if (! app(People::class)->setOwner($input['email'], Hash::make($input['password']))) {
+            $this->error('Someone else on this site signs in with that email.');
+
+            return self::FAILURE;
+        }
 
         $this->info("Admin {$input['email']} is ready.");
 

@@ -54,13 +54,13 @@ return [
     | providers to represent the model / table. These providers may then
     | be assigned to any extra authentication guards you have defined.
     |
-    | The one admin lives in App\Services\BusStore, not in a database.
+    | The logins live in App\Accounts\People, not in a database.
     |
     */
 
     'providers' => [
         'users' => [
-            'driver' => 'bus-store',
+            'driver' => 'people',
         ],
 
         // 'users' => [

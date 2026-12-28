@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Accounts\CurrentHousehold;
+use App\Accounts\Households;
 use App\School\SchoolInbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -14,11 +16,14 @@ use Throwable;
  */
 class InboundEmailController extends Controller
 {
-    public function __invoke(Request $request, SchoolInbox $inbox): JsonResponse
+    public function __invoke(Request $request, SchoolInbox $inbox, CurrentHousehold $current): JsonResponse
     {
         $secret = (string) config('school.inbound_secret');
 
         abort_if($secret === '' || ! hash_equals($secret, (string) $request->bearerToken()), 401);
+
+        // The one address there is belongs to the first household.
+        $current->use(Households::FIRST);
 
         $email = $request->validate([
             'message_id' => ['required', 'string', 'max:998'],

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\BusStore;
+use App\Accounts\People;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,9 +35,9 @@ class LoginController extends Controller
      * Ends the login in every browser, not only this one, because a copy of
      * the cookie would otherwise go on working.
      */
-    public function destroy(Request $request, BusStore $store): RedirectResponse
+    public function destroy(Request $request, People $people): RedirectResponse
     {
-        $store->endSessions();
+        $people->endSessions(Auth::user()->person);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
