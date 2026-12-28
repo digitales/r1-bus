@@ -4,6 +4,7 @@
         '' => [
             ['admin', 'Overview', 'home', null],
             ['reminders', 'Reminders', 'bell', null],
+            ['people', 'People', 'users', null],
         ],
         'School' => [
             ['emails', 'School emails', 'inbox', $waiting ?: null],
@@ -47,6 +48,7 @@
         @endforeach
     </div>
     <div class="space-y-1">
+        <a href="{{ route('dashboard') }}" class="flex items-center rounded-md px-3 py-2.5 text-base/6 text-neutral-600 hover:bg-neutral-950/5 hover:text-neutral-950 sm:py-2 sm:text-sm/6">Your dashboard</a>
         <a href="{{ route('home') }}" class="flex rounded-md px-3 py-2.5 text-base/6 text-neutral-600 hover:bg-neutral-950/5 hover:text-neutral-950 sm:py-2 sm:text-sm/6">View home page</a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
