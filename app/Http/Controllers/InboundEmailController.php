@@ -2,13 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Accounts\CurrentHousehold;
-use App\Accounts\InboundAddresses;
-use App\School\SchoolInbox;
+use App\School\InboundDelivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -16,7 +13,7 @@ use Throwable;
  */
 class InboundEmailController extends Controller
 {
-    public function __invoke(Request $request, SchoolInbox $inbox, InboundAddresses $addresses, CurrentHousehold $current): JsonResponse
+    public function __invoke(Request $request, InboundDelivery $delivery): JsonResponse
     {
         $secret = (string) config('school.inbound_secret');
 
@@ -39,15 +36,6 @@ class InboundEmailController extends Controller
             'verified.*' => ['boolean:strict'],
         ]);
 
-        $household = $addresses->household($email['to'] ?? null);
-
-        // The worker knows this answer and sends the email back.
-        if ($household === null) {
-            return response()->json(['status' => 'unknown_address'], 404);
-        }
-
-        $current->use($household);
-
         $incoming = [
             'message_id' => $email['message_id'],
             'from' => $email['from'] ?? '',
@@ -61,13 +49,12 @@ class InboundEmailController extends Controller
             'files' => $email['files'] ?? [],
         ];
 
-        // Counted apart, so neither strangers nor another household can use up the school's share.
-        $kind = in_array($inbox->check($incoming), ['confirmed', 'unchecked'], true) ? 'known' : 'other';
-        abort_unless(RateLimiter::attempt("inbound:{$household}:{$kind}", config('school.max_emails_a_minute'), fn () => true), 429);
+        $status = $delivery->deliver($email['to'] ?? null, $incoming);
 
-        $saved = $inbox->receive($incoming);
-
-        return response()->json(['status' => $saved['status']], 202);
+        // The worker knows the first answer and sends the email back.
+        return $status === null
+            ? response()->json(['status' => 'unknown_address'], 404)
+            : response()->json(['status' => $status], 202);
     }
 
     private function sentAt(?string $date): int

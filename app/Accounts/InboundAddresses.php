@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 /**
  * The address each household forwards its emails to, such as
  * school+random@example.com. The random part says whose an email is, so it is
- * kept like a password. One rule at Cloudflare takes in all of them.
+ * kept like a password. The site takes them all in through one address.
  */
 final class InboundAddresses
 {
