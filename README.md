@@ -122,7 +122,7 @@ Deploy it to any host that runs Laravel and can give it a disk that survives a d
 
 In production the login cookie is only sent over HTTPS and every link the app makes is an HTTPS one. Signing out signs you out of every browser. Running `bus:make-admin` again replaces the owner's login and does the same.
 
-The app needs no database, no scheduler and no queue worker. Do not run more than one instance. The cache, the rate limits and the locks around saving are per instance.
+The app needs no database and no queue worker. It has one [scheduled task](#school-emails), which deletes old school emails every night at 03:30 UTC. On Laravel Cloud, open the App cluster, turn on **Scheduler**, then save and redeploy. A sleeping app is woken for it. On another host, run `php artisan schedule:run` every minute from cron. Do not run more than one instance. The cache, the rate limits and the locks around saving are per instance.
 
 If the host has no terminal to prompt on, pass the password inline with `--password='...'`. It will show in that runner's command history, so prefer the prompt when you have one.
 
@@ -218,7 +218,7 @@ Reminders added at `/admin/reminders` show on the X4 Pro with the ones from scho
 
 ### School emails
 
-A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days, when the reader next asks for its screen or you open the page. At most 100 are kept, with the first 20,000 characters of each. Of emails that were not read, only the newest 20 and the first 5,000 characters of each are kept, because anyone can send one.
+A model on [OpenRouter](https://openrouter.ai) reads each email and pulls out the week. Nothing reaches the reader until you approve it at `/admin/emails`, where each item shows the words it came from. Requests only go to providers that support structured output and keep no data. Raw emails are deleted after 90 days, by `php artisan bus:delete-old-emails`, which runs every night. Until the scheduler is on, a household's are only deleted when its reader next asks for its screen or someone opens a page that shows school days or emails. At most 100 are kept, with the first 20,000 characters of each. Of emails that were not read, only the newest 20 and the first 5,000 characters of each are kept, because anyone can send one.
 
 Each approved email belongs to the week it describes and the weeks of its dates, not the week it arrived. An email with neither belongs to the week it was sent. What was approved, with the email's subject and sent date, is kept after the text is deleted and can be looked up at `/admin/weeks`. Removing a weekly reminder stops it from that day and leaves the days before as they were. Approving the same email again replaces what it added before, except that changes to its weekly reminders start that day. While checking an email you can turn a date into a weekly reminder or back, change its weekday and give it a last day.
 
