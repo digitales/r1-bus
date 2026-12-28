@@ -144,13 +144,13 @@ it('keeps devices working when another household\'s file is broken', function ()
     $this->withToken($token)->getJson('/api/reader/screen')->assertOk();
 });
 
-it('puts incoming school email in the first household', function () {
+it('gives school email that names no household to nobody once there are two', function () {
     config(['school.inbound_secret' => 'secret']);
     $other = joinAs('other@example.com');
 
-    $this->withToken('secret')->postJson('/api/inbound/school-email', ['message_id' => '<a@school.test>', 'subject' => 'Hello'])->assertAccepted();
+    $this->withToken('secret')->postJson('/api/inbound/school-email', ['message_id' => '<a@school.test>', 'subject' => 'Hello'])->assertNotFound();
 
-    expect(household(makeAdmin(), fn () => app(SchoolStore::class)->emails()))->toHaveCount(1)
+    expect(household(makeAdmin(), fn () => app(SchoolStore::class)->emails()))->toBe([])
         ->and(household($other, fn () => app(SchoolStore::class)->emails()))->toBe([]);
 });
 

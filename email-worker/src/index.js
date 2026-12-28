@@ -102,9 +102,21 @@ export function verified(email, envelopeFrom) {
     };
 }
 
-export function payload(email, envelopeFrom, fallbackId) {
+// Out-of-office answers and the like. "auto-generated" is let through, because school
+// mailing systems put it on real newsletters.
+export function isAutoReply(email) {
+    const header = (name) => (email.headers ?? []).find(({ key }) => key === name)?.value.trim().toLowerCase() ?? '';
+
+    return header('auto-submitted').startsWith('auto-replied')
+        || header('precedence') === 'auto_reply'
+        || /^\s*(automatic reply|auto[- ]?reply|out of (the )?office)\b/i.test(email.subject ?? '');
+}
+
+export function payload(email, envelopeFrom, envelopeTo, fallbackId) {
     return {
         message_id: email.messageId || fallbackId,
+        // The address it was really sent to, which says whose it is. The To header may name anyone.
+        to: envelopeTo || null,
         envelope_from: envelopeFrom || null,
         from: email.from?.address || null,
         subject: email.subject || '',
@@ -125,6 +137,10 @@ export default {
 
         const email = await PostalMime.parse(message.raw);
 
+        if (isAutoReply(email)) {
+            return;
+        }
+
         const response = await fetch(`${env.SITE_URL}/api/inbound/school-email`, {
             method: 'POST',
             headers: {
@@ -132,8 +148,15 @@ export default {
                 Accept: 'application/json',
                 Authorization: `Bearer ${env.INBOUND_SECRET}`,
             },
-            body: JSON.stringify(payload(email, message.from, crypto.randomUUID())),
+            body: JSON.stringify(payload(email, message.from, message.to, crypto.randomUUID())),
         });
+
+        // Told apart from any other 404, so a wrong SITE_URL is not taken for a wrong address.
+        if (response.status === 404 && (await response.json().catch(() => null))?.status === 'unknown_address') {
+            message.setReject('There is no such address.');
+
+            return;
+        }
 
         // Throwing makes Cloudflare report the email as failed, so it is not lost quietly.
         if (!response.ok) {

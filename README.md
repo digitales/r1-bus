@@ -217,14 +217,20 @@ Set these on the host:
 OPENROUTER_API_KEY=your-key
 OPENROUTER_MODEL=anthropic/claude-haiku-5.5
 SCHOOL_INBOUND_SECRET=a-long-random-string
+SCHOOL_INBOUND_ADDRESS=school@your-domain.example
 ```
 
 You can paste an email into that page straight away. The overview at `/admin` says whether the key and the secret are set. To forward them instead, deploy the worker in `email-worker/`. It needs a domain whose email goes through Cloudflare Email Routing:
 
 1. Put the site's address in `email-worker/wrangler.toml`.
 2. Run `npm install`, `npx wrangler secret put INBOUND_SECRET` with the same secret, and `npm run deploy` in `email-worker/`.
-3. In Cloudflare, under Email Routing, send a hard-to-guess address to the `school-email` worker.
-4. Forward school emails to it. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
+3. In Cloudflare, under Email Routing, send the address in `SCHOOL_INBOUND_ADDRESS` to the `school-email` worker.
+4. In the Email Routing settings, turn on Subaddressing, so that the same rule also takes in `school+anything@your-domain.example`.
+5. Forward school emails to your household's own address, shown at `/admin/emails`. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
+
+Each household has its own address: the one in `SCHOOL_INBOUND_ADDRESS` with a random part added. The random part decides whose email it is, so keep it private. "Replace address" gives you a new one and the old one stops working. Email to an address nobody has is sent back. Email to the plain address, without a random part, is only taken while the site has one household.
+
+People can always forward from the address they sign in with. Any other sender has to be on that household's list. Out-of-office replies are dropped.
 
 After changing anything in `email-worker/`, run `npm run deploy` there again. Merging does not deploy the worker.
 

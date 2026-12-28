@@ -76,6 +76,7 @@ final class Households
 
         $folder = rtrim(self::path($id), '/');
         $this->people->removeHousehold($id);
+        app(InboundAddresses::class)->forget($id);
         Storage::disk()->deleteDirectory($folder);
 
         $this->current->during($id, function () {
