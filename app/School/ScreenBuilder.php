@@ -24,6 +24,11 @@ final class ScreenBuilder
 
     private const EARLY_SECONDS = 60;
 
+    /** How far the dashboard looks for days with something on, and how many it shows. */
+    private const DAYS_AHEAD = 14;
+
+    private const DAYS_SHOWN = 5;
+
     public function __construct(private SchoolStore $store, private ArrivalsService $arrivals, private TrainStore $journeys, private DeparturesService $departures, private BusWarnings $warnings, private ReminderStore $reminders, private MorningWeather $weather) {}
 
     public function at(CarbonInterface $now): array
@@ -91,6 +96,75 @@ final class ScreenBuilder
 
         return $screen + ['day' => $day->format('Y-m-d')]
             + array_map(fn (?CarbonImmutable $other) => $other?->format('Y-m-d'), $calendar->neighbours($day, $today, $known, $hasSomething));
+    }
+
+    /**
+     * The block of the timeline this time is in, if any.
+     */
+    public function blockAt(CarbonImmutable $now): ?array
+    {
+        $settings = $this->store->settings();
+
+        return $settings === null ? null : (new SchoolCalendar($settings, $this->store->events()))->plan($now->startOfDay())->blockAt($now);
+    }
+
+    /**
+     * Today, then the next days with school or anything on, for the dashboard.
+     *
+     * @return list<array{date: CarbonImmutable, name: string, school: bool, starts: ?string, rows: list<array>, weather: ?array, topics: list<array>}>
+     */
+    public function ahead(CarbonInterface $now): array
+    {
+        $now = CarbonImmutable::instance($now)->setTimezone(config('bus.timezone'));
+        $today = $now->startOfDay();
+        // Reminders and trips are worth showing before there are any term dates.
+        $settings = $this->store->settings() ?? SchoolSettings::fromArray(SchoolSettings::blank());
+        $calendar = new SchoolCalendar($settings, $this->store->events());
+        $candidates = array_map($today->addDays(...), range(0, self::DAYS_AHEAD));
+
+        // After a long holiday, the day school starts again.
+        if (($next = $calendar->nextSchoolDay($today)) !== null && $next->gt(end($candidates))) {
+            $candidates[] = $next;
+        }
+
+        $days = [];
+        $weeks = [];
+
+        foreach ($candidates as $day) {
+            $school = $calendar->isSchoolDay($day);
+            $rows = $this->needs($day, $calendar, $day->isSameDay($today));
+
+            if (! $school && $rows === [] && ! $day->isSameDay($today)) {
+                continue;
+            }
+
+            $plan = $calendar->plan($day);
+            $weather = $day->isSameDay($today) && $school ? $this->weather->row($now, $plan, $settings->stops) : null;
+            $week = $day->startOfWeek()->format('Y-m-d');
+            // The week's book and the rest once, on the first school day of it.
+            $topics = $school && ! isset($weeks[$week]) ? $this->topics($day) : [];
+            $weeks += $school ? [$week => true] : [];
+
+            $days[] = [
+                'date' => $day,
+                'name' => match ((int) $today->diffInDays($day)) {
+                    0 => 'Today',
+                    1 => 'Tomorrow',
+                    default => $day->format('l'),
+                },
+                'school' => $school,
+                'starts' => $this->travelStarts('First', $plan->firstTravel()),
+                'rows' => $rows,
+                'weather' => $weather,
+                'topics' => $topics,
+            ];
+
+            if (count($days) === self::DAYS_SHOWN) {
+                break;
+            }
+        }
+
+        return $days;
     }
 
     /**

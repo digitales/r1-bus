@@ -4,7 +4,7 @@ Live TfL bus arrivals on a Rabbit R1, for the stops you wait at on the way out a
 
 The R1 loads one small web page, 240 by 282 pixels, served by this Laravel app. Inside a period the page asks the app for arrivals every 20 seconds. The app asks TfL, caches the answer, and sends back the next buses for the right stop.
 
-There is no database. The R1 link token and the admin login live in one JSON file, `bus.json`, on the default filesystem disk, with the stops in `stops.json` and the [train journeys](#train-times) in `trains.json` beside it. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
+There is no database. Logins live in one JSON file, `people.json`, on the default filesystem disk. The R1 link token is in `bus.json`, with the stops in `stops.json` and the [train journeys](#train-times) in `trains.json` beside it. The optional [lock screen reader](#lock-screen-reader) keeps its own in `school.json`.
 
 ## How it behaves
 
@@ -29,8 +29,10 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 ## The website
 
 - `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
+- `/d/<link>` is a person's own dashboard: the next buses and trains, and the days ahead. `/dashboard` leads to it. See [People and households](#people-and-households).
 - `/admin` shows what needs doing, both screens now or at a time you pick, and the next school day.
 - `/admin/reminders` is where you add your own reminders, for one day or every week.
+- `/admin/people` is where people are invited and removed.
 - `/admin/emails` is where school emails are checked and approved.
 - `/admin/weeks` looks up what was approved for any day or week, and the emails it came from.
 - `/admin/school` holds the finish time, term dates and days off.
@@ -55,13 +57,27 @@ php artisan bus:make-admin you@example.com
 php artisan serve
 ```
 
-Locally `bus.json`, `stops.json` and `school.json` are written to `storage/app/private/`. Delete them to start again.
+Locally `people.json`, `bus.json`, `stops.json`, `school.json` and the rest are written to `storage/app/private/`. Delete them to start again.
 
 `npm run build` makes the styles for the home page and the admin. While working on them, run `npm run dev` instead.
 
 Then open `http://localhost:8000/login`, sign in, add your stops under Bus times, then choose them under Rabbit R1. TfL lists every stop at a place with its letter and where it heads, so pick the one on your side of the road.
 
 `TFL_APP_KEY` in `.env` is optional locally. TfL rate limits requests without a key, so set one in production. Keys are free from the [TfL API portal](https://api-portal.tfl.gov.uk/).
+
+## People and households
+
+A household is a group of people who share one set of stops, school details, reminders, emails and devices. Everyone in it sees the same dashboard and can change everything in the admin. Nobody can see another household's.
+
+- `bus:make-admin` sets the login of the site's owner, who organises the first household.
+- Each household has one organiser, who invites and removes the others at `/admin/people`. The owner also starts and deletes other households there. There is no public sign up.
+- An invitation is a link that works once, for three days. The person picks their own password with it. The site sends no email, so whoever made the link passes it on. A new link is also how a forgotten password is reset.
+- Each person's dashboard has its own random address to bookmark or add to a home screen. It is not a key: it asks for a login, and for anyone but its owner it answers 404, the same as an address that does not exist.
+- A login lasts 30 days from the last visit.
+
+`JsonFile` asks `CurrentHousehold` whose file to use, so stores need no household passed to them. It is the household of whoever is signed in, or the one a device's token belongs to. With neither it throws, so new code that forgets to say fails instead of showing someone's data. Anything cached that holds a household's data has to go through `JsonFile` too, or have the household in its key. The first household's files are at the top of the disk and the others' are under `households/<id>/`.
+
+The files are not encrypted, so whoever can open the bucket can read every household's.
 
 ## Get it on the R1
 
@@ -71,7 +87,7 @@ The R1 installs a creation by scanning a QR code that points at a URL. The R1 ha
 
 Deploy it to any host that runs Laravel and can give it a disk that survives a deploy. On Laravel Cloud that disk is an object storage bucket, because the app's own filesystem is wiped on every deploy.
 
-1. Create a Laravel Object Storage bucket and attach it to the environment. Make it **private** and mark it as the default disk. `bus.json` holds the R1 token and the admin password hash, and a public bucket would serve both at a public URL. Visibility is fixed when the bucket is created.
+1. Create a Laravel Object Storage bucket and attach it to the environment. Make it **private** and mark it as the default disk. `people.json` holds everyone's password hash and the other files hold tokens and school details, and a public bucket would serve them all at public URLs. Visibility is fixed when the bucket is created.
 2. Set these environment variables:
 
    ```
@@ -93,7 +109,7 @@ Deploy it to any host that runs Laravel and can give it a disk that survives a d
    php artisan bus:make-admin you@example.com
    ```
 
-In production the login cookie is only sent over HTTPS and every link the app makes is an HTTPS one. Signing out, or running `bus:make-admin` again, signs you out of every browser.
+In production the login cookie is only sent over HTTPS and every link the app makes is an HTTPS one. Signing out signs you out of every browser. Running `bus:make-admin` again replaces the owner's login and does the same.
 
 The app needs no database, no scheduler and no queue worker. Do not run more than one instance. The cache, the rate limits and the locks around saving are per instance.
 

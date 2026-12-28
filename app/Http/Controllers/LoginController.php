@@ -28,7 +28,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('admin'));
+        return redirect()->intended(route('dashboard'));
     }
 
     /**

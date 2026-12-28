@@ -22,7 +22,7 @@ it('logs in with the right password', function () {
     $user = makeAdmin();
 
     $this->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])
-        ->assertRedirect('/admin');
+        ->assertRedirect('/dashboard');
 
     $this->assertAuthenticatedAs($user);
     $this->get('/admin')->assertOk();
@@ -129,7 +129,7 @@ it('does not let device polling use up login attempts', function () {
     }
 
     $this->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])
-        ->assertRedirect('/admin');
+        ->assertRedirect('/dashboard');
 });
 
 it('creates an admin without a prompt when given a password option', function () {
@@ -144,7 +144,7 @@ it('creates an admin without a prompt when given a password option', function ()
  */
 function sessionAfterLogin(): array
 {
-    test()->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])->assertRedirect('/admin');
+    test()->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])->assertRedirect('/dashboard');
 
     return session()->all();
 }
