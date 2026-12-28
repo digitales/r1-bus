@@ -1,4 +1,4 @@
-<x-section id="senders" title="Who can send school emails" hint="One address or domain per line. Emails from anyone else are kept for you to look at, but the AI does not read them.">
+<x-section id="senders" title="Who can send school emails" hint="One address or domain per line. The addresses your household signs in with are always allowed. Emails from anyone else are kept for you to look at, but the AI does not read them.">
     <form wire:submit="save" class="max-w-xl">
         <textarea name="senders" wire:model="senders" rows="4" spellcheck="false" placeholder="school.example" aria-label="Allowed senders" class="control"></textarea>
         <x-error for="senders" />

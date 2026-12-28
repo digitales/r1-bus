@@ -8,6 +8,10 @@ return [
     // Shared with the email worker. Inbound email is refused while this is empty.
     'inbound_secret' => env('SCHOOL_INBOUND_SECRET'),
 
+    // The address Cloudflare gives to the worker. Each household's own address is
+    // this one with a random part added, such as school+random@example.com.
+    'inbound_address' => env('SCHOOL_INBOUND_ADDRESS'),
+
     // Raw emails are deleted after this long.
     'keep_emails_days' => 90,
 

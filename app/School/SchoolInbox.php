@@ -2,6 +2,8 @@
 
 namespace App\School;
 
+use App\Accounts\CurrentHousehold;
+use App\Accounts\People;
 use App\Exceptions\ExtractionFailed;
 
 /**
@@ -13,7 +15,12 @@ use App\Exceptions\ExtractionFailed;
  */
 final class SchoolInbox
 {
-    public function __construct(private SchoolStore $store, private EmailExtractor $extractor) {}
+    public function __construct(
+        private SchoolStore $store,
+        private EmailExtractor $extractor,
+        private People $people,
+        private CurrentHousehold $household,
+    ) {}
 
     /**
      * "verified" says which of the two addresses the mail servers vouched for,
@@ -67,7 +74,7 @@ final class SchoolInbox
     public function check(array $incoming): string
     {
         $settings = $this->store->settings();
-        $allowed = array_filter(['from', 'envelope_from'], fn (string $which) => $settings?->allowsSender($incoming[$which]));
+        $allowed = array_filter(['from', 'envelope_from'], fn (string $which) => $settings?->allowsSender($incoming[$which]) || $this->isFromHousehold($incoming[$which]));
 
         return match (true) {
             $allowed === [] => 'unknown',
@@ -75,6 +82,18 @@ final class SchoolInbox
             array_any($allowed, fn (string $which) => ($incoming['verified'][$which] ?? false) === true) => 'confirmed',
             default => 'unconfirmed',
         };
+    }
+
+    /**
+     * People forward from the address they sign in with. One who has not
+     * accepted their invitation has not shown that the address is theirs.
+     */
+    private function isFromHousehold(string $address): bool
+    {
+        return array_any(
+            $this->people->in($this->household->id()),
+            fn (array $person) => $person['password'] !== null && strcasecmp($person['email'], trim($address)) === 0,
+        );
     }
 
     public function read(array $email): array

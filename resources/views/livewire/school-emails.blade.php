@@ -181,6 +181,8 @@
             </div>
         </div>
 
+        <livewire:inbound-address />
+
         <x-section title="Paste an email" hint="For when forwarding is not set up. Copy the text of the email and the AI reads it straight away.">
             <form wire:submit="paste" class="max-w-xl space-y-4">
                 <div>
