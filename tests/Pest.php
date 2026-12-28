@@ -55,6 +55,16 @@ function deviceUrl(string $path = ''): string
 }
 
 /**
+ * Say the household has these, as on the devices page.
+ */
+function haveDevices(Device ...$devices): void
+{
+    foreach ($devices ?: Device::cases() as $device) {
+        app(Devices::class)->choose($device, true);
+    }
+}
+
+/**
  * Add a stop and show it on the R1, the way the admin pages would.
  */
 function saveStop(Slot $slot, string $naptanId, string $name, Direction $direction = Direction::Outward): Stop
@@ -92,16 +102,6 @@ function makeAdmin(string $email = 'ross@example.com', string $password = 'corre
     app(People::class)->setOwner($email, Hash::make($password));
 
     return Auth::getProvider()->retrieveByCredentials(['email' => $email]);
-}
-
-/**
- * Say the household has these, as on the devices page.
- */
-function haveDevices(Device ...$devices): void
-{
-    foreach ($devices ?: Device::cases() as $device) {
-        app(Devices::class)->choose($device, true);
-    }
 }
 
 /**

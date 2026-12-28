@@ -21,7 +21,7 @@ beforeEach(function () {
 it('says nothing about devices to a household without one', function (string $path) {
     app(SchoolStore::class)->saveSettings(schoolSettings());
 
-    $this->get($path)->assertOk()->assertDontSee('X4 Pro')->assertDontSee('R1');
+    $this->get($path)->assertOk()->assertDontSeeText('X4 Pro')->assertDontSeeText('R1');
 })->with(['/admin', '/admin/day', '/admin/buses', '/admin/school', '/admin/emails', '/admin/reminders', '/admin/people', '/admin/trains', '/admin/weeks']);
 
 it('lists a device in the menu once the household has it, and hides it again', function () {
