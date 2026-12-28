@@ -12,7 +12,7 @@
             <h2 class="mt-4 text-lg/7 font-semibold">Check this email</h2>
             <p class="mt-1 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Under each item are the words it came from. Correct anything that is wrong. Empty items are left out.</p>
             @if ($email['attachments'])
-                <x-banner kind="error" class="mt-4">It had {{ $email['attachments'] }} {{ Str::plural('attachment', $email['attachments']) }}, which {{ $email['attachments'] === 1 ? 'was' : 'were' }} not read.</x-banner>
+                <x-banner kind="error" class="mt-4">{{ $email['attachments'] }} {{ Str::plural('attachment', $email['attachments']) }} could not be read, so look at the original email too.</x-banner>
             @endif
 
             <div class="mt-6 grid items-start gap-12 lg:grid-cols-[3fr_2fr]">

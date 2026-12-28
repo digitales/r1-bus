@@ -24,6 +24,9 @@ return [
     // Longest email text kept and sent to the model.
     'max_email_characters' => 20000,
 
+    // The same for the words in its attachments, all together.
+    'max_attachment_characters' => 20000,
+
     // Longest text kept of an email that was not read.
     'max_ignored_characters' => 5000,
 

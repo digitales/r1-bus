@@ -67,6 +67,23 @@ test('counts attached files but not inline pictures', () => {
     assert.equal(payload({ text: 'x', attachments: [{ disposition: 'attachment' }, { disposition: 'inline' }] }, '', '', '').attachments, 1);
 });
 
+test('sends PDF and Word files, as many as fit', () => {
+    const file = (filename, size, extra = {}) => ({ filename, mimeType: 'application/octet-stream', disposition: 'attachment', content: new Uint8Array(size).fill(65).buffer, ...extra });
+    const body = payload({ text: 'x', attachments: [
+        file('Newsletter.PDF', 3),
+        file('huge.pdf', 5 * 1024 * 1024),
+        file('photo.jpg', 3),
+        file('', 100_000, { mimeType: 'application/pdf', disposition: 'inline' }),
+        file('logo.png', 3, { disposition: 'inline' }),
+    ] }, '', '', '');
+
+    assert.equal(body.attachments, 4);
+    assert.deepEqual(body.files.map(({ name, type }) => [name, type]), [['Newsletter.PDF', 'pdf'], ['attachment', 'pdf']]);
+    assert.equal(body.files[0].content, 'QUFB');
+    assert.equal(atob(body.files[1].content).length, 100_000);
+    assert.equal(payload({ text: 'x', attachments: Array(7).fill(file('a.docx', 1)) }, '', '', '').files.length, 5);
+});
+
 test('survives odd character codes', () => {
     assert.equal(htmlToText('a&#0;b &#x1F600; &nosuch;'), 'a b 😀 &nosuch;');
 });
