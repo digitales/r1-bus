@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import worker, { htmlToText, payload, verified } from '../src/index.js';
+import worker, { htmlToText, isAutoReply, payload, verified } from '../src/index.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -78,6 +78,21 @@ test('drops style blocks, and keeps up with ones left open', () => {
     htmlToText('<style>'.repeat(60_000) + '<'.repeat(200_000));
     htmlToText('<style></script>'.repeat(60_000));
     assert.ok(performance.now() - started < 2_000);
+});
+
+test('drops automatic replies but not automatic newsletters', async () => {
+    let posts = 0;
+    globalThis.fetch = async () => { posts++; return new Response('{}', { status: 202 }); };
+
+    await worker.email({ raw: `Auto-Submitted: auto-replied\r\n${raw}`, from: 'me@home.test' }, env);
+    assert.equal(posts, 0);
+    await worker.email({ raw: `Auto-Submitted: auto-generated\r\n${raw}`, from: 'me@home.test' }, env);
+    assert.equal(posts, 1);
+
+    assert.ok(isAutoReply({ subject: 'Automatic reply: Next week' }));
+    assert.ok(isAutoReply({ subject: 'x', headers: [{ key: 'precedence', value: 'auto_reply' }] }));
+    assert.ok(!isAutoReply({ subject: 'School office closed on Friday' }));
+    assert.ok(!isAutoReply({ subject: 'Fwd: Who to ask while we are out of the office' }));
 });
 
 test('sends back an email that is too big without reading it', async () => {
