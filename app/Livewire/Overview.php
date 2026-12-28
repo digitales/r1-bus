@@ -43,7 +43,7 @@ class Overview extends Component
             'live' => $this->isNow(),
             'services' => [
                 ['School email reading', filled(config('services.openrouter.key')), 'On, using '.config('services.openrouter.model'), 'Off. OPENROUTER_API_KEY is not set on the server.'],
-                ['Email forwarding', filled(config('school.inbound_secret')) && filled(config('school.inbound_address')), 'On', 'Not fully set up. SCHOOL_INBOUND_SECRET or SCHOOL_INBOUND_ADDRESS is not set on the server. Pasting an email still works.'],
+                ['Email forwarding', filled(config('school.inbound_address')) && (filled(config('school.postmark_secret')) || filled(config('school.inbound_secret'))), 'On', 'Not fully set up. POSTMARK_INBOUND_SECRET or SCHOOL_INBOUND_ADDRESS is not set on the server. Pasting an email still works.'],
                 ['TfL key', filled(config('services.tfl.app_key')), 'Set', 'Not set. Bus times work, but TfL may limit them. Add TFL_APP_KEY on the server.'],
             ],
         ]);

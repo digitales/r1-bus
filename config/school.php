@@ -8,7 +8,10 @@ return [
     // Shared with the email worker. Inbound email is refused while this is empty.
     'inbound_secret' => env('SCHOOL_INBOUND_SECRET'),
 
-    // The address Cloudflare gives to the worker. Each household's own address is
+    // The password Postmark sends with each email, when it is the one taking them in.
+    'postmark_secret' => env('POSTMARK_INBOUND_SECRET'),
+
+    // The address that Postmark or the worker takes email for. Each household's own address is
     // this one with a random part added, such as school+random@example.com.
     'inbound_address' => env('SCHOOL_INBOUND_ADDRESS'),
 

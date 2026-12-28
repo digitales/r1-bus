@@ -2,17 +2,16 @@
 
 namespace App\School;
 
+use App\Documents\HtmlText;
 use App\Exceptions\LookupFailed;
 use App\Services\HostLookup;
 use Carbon\CarbonImmutable;
-use Dom\Element;
 use Dom\HTMLDocument;
 use GuzzleHttp\Psr7\Exception\MalformedUriException;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 
 /**
  * The words on a term dates page. Many councils keep each school year on a page
@@ -177,24 +176,10 @@ final class TermPage
             return '';
         }
 
-        foreach ($root->querySelectorAll('script, style, noscript, nav, header, footer, form, svg') as $noise) {
+        foreach ($root->querySelectorAll('nav, header, footer, form') as $noise) {
             $noise->remove();
         }
 
-        // Keep table cells and lines apart, or dates run into each other.
-        foreach ($root->querySelectorAll('td, th') as $cell) {
-            $cell->append(' | ');
-        }
-
-        foreach ($root->querySelectorAll('p, li, tr, h1, h2, h3, h4, h5, h6, div, br, dt, dd, caption') as $block) {
-            /** @var Element $block */
-            $block->after("\n");
-        }
-
-        return Str::of($root->textContent)
-            ->replaceMatches('/[^\S\n]+/u', ' ')
-            ->replaceMatches('/\s*\n\s*/u', "\n")
-            ->trim()
-            ->toString();
+        return HtmlText::of($root);
     }
 }

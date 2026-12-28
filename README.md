@@ -193,7 +193,7 @@ Each part has its own page in the admin. "Edit as JSON" at `/admin/reader/setup`
 - `periods` are the blocks of the timeline. `view` is `buses`, `trains`, `week`, `today` or `tomorrow`, and buses when left out. Buses need a `stop`. Trains need a `journey` from `/admin/trains`, written as its two station codes, such as `kgx-cbg`, and with `every_day` they also show on weekends and holidays.
 - `check_minutes` is 1, 5, 10, 15, 20, 30 or 60. Leave it out for the usual pace.
 - `follows_finish` marks the periods that move when school finishes early.
-- `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so an email is only sent to the model once Cloudflare has confirmed the sender by DMARC, DKIM or SPF. The review page shows both addresses and whether that worked. When Cloudflare gives no answer the email is read but marked as not confirmed, so approval is still the last check.
+- `allowed_senders` takes whole addresses or whole domains. Email from anyone else is kept for you to look at but not sent to the model. A From address can be faked, so an email is only sent to the model once the sender has been confirmed, by DKIM, SPF or DMARC. The review page shows both addresses and whether that worked. Only when the Cloudflare worker is used and Cloudflare gives no answer, the email is read but marked as not confirmed, so approval is still the last check.
 
 ### Term dates
 
@@ -216,25 +216,35 @@ Set these on the host:
 ```
 OPENROUTER_API_KEY=your-key
 OPENROUTER_MODEL=anthropic/claude-haiku-5.5
-SCHOOL_INBOUND_SECRET=a-long-random-string
-SCHOOL_INBOUND_ADDRESS=school@your-domain.example
+POSTMARK_INBOUND_SECRET=a-long-random-string
+SCHOOL_INBOUND_ADDRESS=your-server-hash@inbound.postmarkapp.com
 ```
 
-You can paste an email into that page straight away. The overview at `/admin` says whether the key and the secret are set. To forward them instead, deploy the worker in `email-worker/`. It needs a domain whose email goes through Cloudflare Email Routing:
+You can paste an email into that page straight away. The overview at `/admin` says whether the key and the secret are set. To forward them instead, use [Postmark](https://postmarkapp.com):
 
-1. Put the site's address in `email-worker/wrangler.toml`.
-2. Run `npm install`, `npx wrangler secret put INBOUND_SECRET` with the same secret, and `npm run deploy` in `email-worker/`.
-3. In Cloudflare, under Email Routing, send the address in `SCHOOL_INBOUND_ADDRESS` to the `school-email` worker.
-4. In the Email Routing settings, turn on Subaddressing, so that the same rule also takes in `school+anything@your-domain.example`.
-5. Forward school emails to your household's own address, shown at `/admin/emails`. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
+1. In Postmark, make a server for this site. Each server sends its email to one address, so it cannot share one with another site.
+2. Open its inbound stream. Copy the address there, which ends in `@inbound.postmarkapp.com`, into `SCHOOL_INBOUND_ADDRESS`.
+3. Set the stream's webhook to `https://postmark:your-secret@your-site.example/api/inbound/postmark`, with the value of `POSTMARK_INBOUND_SECRET` in place of `your-secret`. Use only letters and numbers in it.
+4. Forward school emails to your household's own address, shown at `/admin/emails`. If your mail provider sends a confirmation code, it appears on the admin page as an email that was not read.
 
-Each household has its own address: the one in `SCHOOL_INBOUND_ADDRESS` with a random part added. The random part decides whose email it is, so keep it private. "Replace address" gives you a new one and the old one stops working. Email to an address nobody has is sent back. Email to the plain address, without a random part, is only taken while the site has one household.
+Each household has its own address: the one in `SCHOOL_INBOUND_ADDRESS` with a random part added. The random part decides whose email it is, so keep it private. "Replace address" gives you a new one and the old one stops working. Email to an address nobody has is refused. Email to the plain address, without a random part, is only taken while the site has one household.
 
 People can always forward from the address they sign in with. Any other sender has to be on that household's list. Out-of-office replies are dropped.
 
-After changing anything in `email-worker/`, run `npm run deploy` there again. Merging does not deploy the worker.
+An email is only read when Postmark confirms the sender, by DKIM or SPF. Otherwise it is kept as not read.
 
-Emails over 15 MB are sent back. The words in PDF and Word attachments are read with the email, up to 5 files, 4 MB and 20,000 characters in all, when the sender is allowed. The files themselves are not kept. Scans, pictures and other kinds of file are not read, and the review page says how many there were. A table in a PDF can come out in a jumbled order, so check dates from one.
+The words in PDF and Word attachments are read with the email, up to 5 files, 4 MB and 20,000 characters in all, when the sender is allowed. The files themselves are not kept. Scans, pictures and other kinds of file are not read, and the review page says how many there were. A table in a PDF can come out in a jumbled order, so check dates from one.
+
+#### With Cloudflare instead
+
+The worker in `email-worker/` does the same job for a domain whose email goes through Cloudflare Email Routing. Set `SCHOOL_INBOUND_SECRET` to a long random string and `SCHOOL_INBOUND_ADDRESS` to an address on that domain, such as `school@your-domain.example`.
+
+1. Put the site's address in `email-worker/wrangler.toml`.
+2. Run `npm install`, `npx wrangler secret put INBOUND_SECRET` with the same secret, and `npm run deploy` in `email-worker/`. Merging does not deploy the worker, so run the last one again after any change to it.
+3. In Cloudflare, under Email Routing, send that address to the `school-email` worker.
+4. In the Email Routing settings, turn on Subaddressing, so that the same rule also takes in `school+anything@your-domain.example`.
+
+Emails over 15 MB, and those to an address nobody has, are sent back.
 
 ### The reader app
 

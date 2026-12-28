@@ -154,3 +154,29 @@ function screenAt(string $time): TestResponse
 
     return test()->withToken(app(SchoolStore::class)->readerToken())->getJson('/api/reader/screen');
 }
+
+/**
+ * A one-page PDF with these lines, or whose page tree is its own child.
+ */
+function pdfFile(array $lines, bool $loop = false): string
+{
+    $words = implode(' 0 -14 Td ', array_map(fn (string $line) => "({$line}) Tj", $lines));
+    $stream = "BT /F1 12 Tf 72 700 Td {$words} ET";
+    $kids = $loop ? '2 0 R' : '3 0 R';
+    $objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        "<< /Type /Pages /Kids [{$kids}] /Count 1 >>",
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+        '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream",
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ];
+    $pdf = "%PDF-1.4\n";
+    $offsets = '';
+
+    foreach ($objects as $index => $object) {
+        $offsets .= sprintf("%010d 00000 n \n", strlen($pdf));
+        $pdf .= ($index + 1)." 0 obj\n{$object}\nendobj\n";
+    }
+
+    return $pdf."xref\n0 6\n0000000000 65535 f \n{$offsets}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n".strlen($pdf)."\n%%EOF";
+}
