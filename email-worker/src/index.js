@@ -102,6 +102,16 @@ export function verified(email, envelopeFrom) {
     };
 }
 
+// Out-of-office answers and the like. "auto-generated" is let through, because school
+// mailing systems put it on real newsletters.
+export function isAutoReply(email) {
+    const header = (name) => (email.headers ?? []).find(({ key }) => key === name)?.value.trim().toLowerCase() ?? '';
+
+    return header('auto-submitted').startsWith('auto-replied')
+        || header('precedence') === 'auto_reply'
+        || /^\s*(automatic reply|auto[- ]?reply|out of (the )?office)\b/i.test(email.subject ?? '');
+}
+
 export function payload(email, envelopeFrom, envelopeTo, fallbackId) {
     return {
         message_id: email.messageId || fallbackId,
@@ -126,6 +136,10 @@ export default {
         }
 
         const email = await PostalMime.parse(message.raw);
+
+        if (isAutoReply(email)) {
+            return;
+        }
 
         const response = await fetch(`${env.SITE_URL}/api/inbound/school-email`, {
             method: 'POST',
