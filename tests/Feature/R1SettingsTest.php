@@ -58,5 +58,5 @@ it('replaces the R1 link', function () {
 
     Livewire::test(R1Settings::class)->call('regenerateToken')->assertDontSee($old);
 
-    expect($tokens->matches($old))->toBeFalse();
+    expect($tokens->current())->not->toBe($old);
 });

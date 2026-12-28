@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\BusStore;
+use App\Accounts\People;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +22,7 @@ it('logs in with the right password', function () {
     $user = makeAdmin();
 
     $this->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])
-        ->assertRedirect('/admin');
+        ->assertRedirect('/dashboard');
 
     $this->assertAuthenticatedAs($user);
     $this->get('/admin')->assertOk();
@@ -41,7 +41,7 @@ it('signs out a browser once the admin email is replaced', function () {
     $this->actingAs(makeAdmin());
     $this->get('/admin')->assertOk();
 
-    app(BusStore::class)->setAdmin('someone-else@example.com', 'hash');
+    app(People::class)->setOwner('someone-else@example.com', 'hash');
     Auth::forgetGuards();
 
     $this->get('/admin')->assertRedirect('/login');
@@ -84,7 +84,7 @@ it('creates an admin user from the command line', function () {
         ->assertSuccessful();
 
     expect(Auth::attempt(['email' => 'ross@example.com', 'password' => 'correct-horse-battery']))->toBeTrue()
-        ->and(app(BusStore::class)->admin()['password'])->not->toContain('correct-horse-battery');
+        ->and(app(People::class)->owner()['password'])->not->toContain('correct-horse-battery');
 });
 
 it('updates the password when the admin already exists', function () {
@@ -104,7 +104,7 @@ it('replaces the admin when given a different email', function () {
     $this->artisan('bus:make-admin', ['email' => 'new@example.com', '--password' => 'new-password-new'])
         ->assertSuccessful();
 
-    expect(app(BusStore::class)->admin()['email'])->toBe('new@example.com')
+    expect(app(People::class)->owner()['email'])->toBe('new@example.com')
         ->and(Auth::attempt(['email' => 'old@example.com', 'password' => 'old-password-old']))->toBeFalse()
         ->and(Auth::attempt(['email' => 'new@example.com', 'password' => 'new-password-new']))->toBeTrue();
 });
@@ -114,7 +114,7 @@ it('refuses a short password or a bad email', function (string $email, string $p
         ->expectsQuestion('Password (min 12 characters)', $password)
         ->assertFailed();
 
-    expect(app(BusStore::class)->admin())->toBeNull();
+    expect(app(People::class)->owner())->toBeNull();
 })->with([
     'short password' => ['ross@example.com', 'short'],
     'bad email' => ['not-an-email', 'correct-horse-battery'],
@@ -129,7 +129,7 @@ it('does not let device polling use up login attempts', function () {
     }
 
     $this->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])
-        ->assertRedirect('/admin');
+        ->assertRedirect('/dashboard');
 });
 
 it('creates an admin without a prompt when given a password option', function () {
@@ -144,7 +144,7 @@ it('creates an admin without a prompt when given a password option', function ()
  */
 function sessionAfterLogin(): array
 {
-    test()->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])->assertRedirect('/admin');
+    test()->post('/login', ['email' => 'ross@example.com', 'password' => 'correct-horse-battery'])->assertRedirect('/dashboard');
 
     return session()->all();
 }

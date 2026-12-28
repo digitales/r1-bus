@@ -1,10 +1,12 @@
 <?php
 
+use App\Accounts\CurrentHousehold;
+use App\Accounts\Households;
+use App\Accounts\People;
 use App\Data\Stop;
 use App\Enums\Direction;
 use App\Enums\Slot;
 use App\School\SchoolStore;
-use App\Services\BusStore;
 use App\Services\DeviceToken;
 use App\Services\HostLookup;
 use App\Services\StopList;
@@ -27,6 +29,8 @@ pest()->extend(TestCase::class)
         Sleep::fake();
         // So the suite passes without a front end build.
         $this->withoutVite();
+        // Tests about one household can use its data directly.
+        app(CurrentHousehold::class)->use(Households::FIRST);
     })
     ->in('Feature', 'Unit');
 
@@ -79,11 +83,11 @@ function fakeHosts(array $addresses = []): void
 }
 
 /**
- * Store an admin login and return the user the app would sign in.
+ * Store the owner's login and return the user the app would sign in.
  */
 function makeAdmin(string $email = 'ross@example.com', string $password = 'correct-horse-battery'): Authenticatable
 {
-    app(BusStore::class)->setAdmin($email, Hash::make($password));
+    app(People::class)->setOwner($email, Hash::make($password));
 
     return Auth::getProvider()->retrieveByCredentials(['email' => $email]);
 }

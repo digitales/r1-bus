@@ -23,20 +23,17 @@ function brokenDisk(?string $get = null, bool $put = false): Filesystem
 it('reads a missing file as empty', function () {
     $store = app(BusStore::class);
 
-    expect($store->deviceToken())->toBeNull()
-        ->and($store->admin())->toBeNull();
+    expect($store->deviceToken())->toBeNull();
 
     Storage::disk()->assertMissing('bus.json');
 });
 
-it('round trips the token and the admin', function () {
+it('round trips the token', function () {
     $store = app(BusStore::class);
 
     $store->setDeviceToken('token-token');
-    $store->setAdmin('ross@example.com', 'hash');
 
-    expect($store->deviceToken())->toBe('token-token')
-        ->and($store->admin())->toMatchArray(['email' => 'ross@example.com', 'password' => 'hash']);
+    expect($store->deviceToken())->toBe('token-token');
 });
 
 it('shows a write on the next read even though reads are cached', function () {
@@ -87,7 +84,7 @@ it('throws when the file exists but cannot be read, and does not overwrite it', 
 
 it('waits for another change to finish before making its own', function () {
     $store = app(BusStore::class);
-    $store->setAdmin('ross@example.com', 'hash');
+    Storage::disk()->put('bus.json', '{"kept": true}');
     $lock = Cache::lock('bus-store:lock', 60);
     $lock->get();
 
@@ -96,6 +93,6 @@ it('waits for another change to finish before making its own', function () {
     $store->setDeviceToken('token-token');
 
     Sleep::assertSleptTimes(1);
-    expect($store->admin()['email'])->toBe('ross@example.com')
-        ->and($store->deviceToken())->toBe('token-token');
+    expect($store->deviceToken())->toBe('token-token')
+        ->and(Storage::disk()->json('bus.json')['kept'])->toBeTrue();
 });

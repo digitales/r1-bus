@@ -5,6 +5,11 @@ const MAX_TEXT = 190_000;
 const MAX_HTML = 1_000_000;
 const MAX_BYTES = 15 * 1024 * 1024;
 
+// The kinds of attachment the site can read. Base64 makes them a third bigger on the way.
+const FILE_TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', pound: '£', hellip: '…' };
 
 // Without a pattern that spans the whole block, which takes minutes on a long email with
@@ -102,16 +107,62 @@ export function verified(email, envelopeFrom) {
     };
 }
 
-export function payload(email, envelopeFrom, fallbackId) {
+// Out-of-office answers and the like. "auto-generated" is let through, because school
+// mailing systems put it on real newsletters.
+export function isAutoReply(email) {
+    const header = (name) => (email.headers ?? []).find(({ key }) => key === name)?.value.trim().toLowerCase() ?? '';
+
+    return header('auto-submitted').startsWith('auto-replied')
+        || header('precedence') === 'auto_reply'
+        || /^\s*(automatic reply|auto[- ]?reply|out of (the )?office)\b/i.test(email.subject ?? '');
+}
+
+const typeOf = ({ filename, mimeType }) => Object.keys(FILE_TYPES)
+    .find((type) => mimeType === FILE_TYPES[type] || (filename ?? '').toLowerCase().endsWith(`.${type}`));
+
+function base64(content) {
+    const bytes = new Uint8Array(content);
+    let binary = '';
+
+    // In pieces, because a call takes only so many arguments.
+    for (let start = 0; start < bytes.length; start += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+    }
+
+    return btoa(binary);
+}
+
+// The PDF and Word files, as many as fit. The limit is on all of them together.
+function readable(attachments) {
+    const files = [];
+    let room = MAX_FILE_BYTES;
+
+    for (const file of attachments) {
+        const size = file.content?.byteLength ?? 0;
+
+        if (typeOf(file) && size > 0 && size <= room && files.length < MAX_FILES) {
+            room -= size;
+            files.push({ name: (file.filename || 'attachment').slice(0, 200), type: typeOf(file), content: base64(file.content) });
+        }
+    }
+
+    return files;
+}
+
+export function payload(email, envelopeFrom, envelopeTo, fallbackId) {
     return {
         message_id: email.messageId || fallbackId,
+        // The address it was really sent to, which says whose it is. The To header may name anyone.
+        to: envelopeTo || null,
         envelope_from: envelopeFrom || null,
         from: email.from?.address || null,
         subject: email.subject || '',
         text: (email.text?.trim() || htmlToText(email.html || '')).slice(0, MAX_TEXT),
         date: email.date || null,
         verified: verified(email, envelopeFrom),
-        attachments: (email.attachments ?? []).filter((file) => file.disposition !== 'inline').length,
+        // Some mail apps call every attachment inline, so only pictures and the like are left out for it.
+        attachments: (email.attachments ?? []).filter((file) => file.disposition !== 'inline' || typeOf(file)).length,
+        files: readable(email.attachments ?? []),
     };
 }
 
@@ -125,6 +176,10 @@ export default {
 
         const email = await PostalMime.parse(message.raw);
 
+        if (isAutoReply(email)) {
+            return;
+        }
+
         const response = await fetch(`${env.SITE_URL}/api/inbound/school-email`, {
             method: 'POST',
             headers: {
@@ -132,8 +187,15 @@ export default {
                 Accept: 'application/json',
                 Authorization: `Bearer ${env.INBOUND_SECRET}`,
             },
-            body: JSON.stringify(payload(email, message.from, crypto.randomUUID())),
+            body: JSON.stringify(payload(email, message.from, message.to, crypto.randomUUID())),
         });
+
+        // Told apart from any other 404, so a wrong SITE_URL is not taken for a wrong address.
+        if (response.status === 404 && (await response.json().catch(() => null))?.status === 'unknown_address') {
+            message.setReject('There is no such address.');
+
+            return;
+        }
 
         // Throwing makes Cloudflare report the email as failed, so it is not lost quietly.
         if (!response.ok) {

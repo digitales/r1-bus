@@ -2,8 +2,9 @@
 
 namespace App\Providers;
 
-use App\Auth\BusStoreUserProvider;
-use App\Services\BusStore;
+use App\Accounts\CurrentHousehold;
+use App\Accounts\People;
+use App\Accounts\PeopleUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(CurrentHousehold::class);
     }
 
     /**
@@ -26,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Auth::provider('bus-store', fn ($app) => new BusStoreUserProvider($app->make(BusStore::class)));
+        Auth::provider('people', fn ($app) => new PeopleUserProvider($app->make(People::class)));
 
         // The second limit covers everyone together, for guesses sent from many addresses.
         RateLimiter::for('login', fn (Request $request) => [

@@ -18,7 +18,7 @@ it('serves the device and the admin page without a database', function () {
     $this->getJson(deviceUrl('/arrivals'))->assertOk()->assertJsonPath('state', 'live');
 
     $this->post('/login', ['email' => makeAdmin()->email, 'password' => 'correct-horse-battery'])
-        ->assertRedirect('/admin');
+        ->assertRedirect('/dashboard');
     $this->get('/admin')->assertOk();
     $this->get('/admin/r1')->assertOk()->assertSee('Angel Station');
 });

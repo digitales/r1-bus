@@ -13,7 +13,7 @@
     <div class="day isolate overflow-hidden bg-bus text-white">
         <header class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5 lg:px-8">
             <a href="/" aria-label="Homepage"><x-wordmark /></a>
-            <a href="{{ route(auth()->check() ? 'admin' : 'login') }}" class="rounded-md px-3 py-2 text-base/6 font-medium ring-1 ring-white/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm/6">{{ auth()->check() ? 'Admin' : 'Sign in' }}</a>
+            <a href="{{ route(auth()->check() ? 'dashboard' : 'login') }}" class="rounded-md px-3 py-2 text-base/6 font-medium ring-1 ring-white/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm/6">{{ auth()->check() ? 'Dashboard' : 'Sign in' }}</a>
         </header>
 
         <main class="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-12 px-6 pt-10 pb-16 lg:grid-cols-[7fr_5fr] lg:px-8 lg:pt-14 lg:pb-24">

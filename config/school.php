@@ -8,6 +8,10 @@ return [
     // Shared with the email worker. Inbound email is refused while this is empty.
     'inbound_secret' => env('SCHOOL_INBOUND_SECRET'),
 
+    // The address Cloudflare gives to the worker. Each household's own address is
+    // this one with a random part added, such as school+random@example.com.
+    'inbound_address' => env('SCHOOL_INBOUND_ADDRESS'),
+
     // Raw emails are deleted after this long.
     'keep_emails_days' => 90,
 
@@ -19,6 +23,9 @@ return [
 
     // Longest email text kept and sent to the model.
     'max_email_characters' => 20000,
+
+    // The same for the words in its attachments, all together.
+    'max_attachment_characters' => 20000,
 
     // Longest text kept of an email that was not read.
     'max_ignored_characters' => 5000,

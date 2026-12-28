@@ -41,6 +41,7 @@
         </dl>
     </x-section>
 
+    @if (auth()->user()?->owner)
     <x-section title="Connections">
         <dl class="divide-y divide-neutral-950/5 text-base/6 sm:text-sm/6">
             @foreach ($services as [$name, $ready, $on, $off])
@@ -54,4 +55,5 @@
             @endforeach
         </dl>
     </x-section>
+    @endif
 </div>

@@ -20,9 +20,4 @@ final class DeviceToken
 
         return $token;
     }
-
-    public function matches(string $candidate): bool
-    {
-        return hash_equals($this->current(), $candidate);
-    }
 }
