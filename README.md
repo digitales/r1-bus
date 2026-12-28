@@ -77,7 +77,17 @@ A household is a group of people who share one set of stops, school details, rem
 
 `JsonFile` asks `CurrentHousehold` whose file to use, so stores need no household passed to them. It is the household of whoever is signed in, or the one a device's token belongs to. With neither it throws, so new code that forgets to say fails instead of showing someone's data. Anything cached that holds a household's data has to go through `JsonFile` too, or have the household in its key. The first household's files are at the top of the disk and the others' are under `households/<id>/`.
 
-The files are not encrypted, so whoever can open the bucket can read every household's.
+### Encryption
+
+Every file is encrypted with `APP_KEY` before it is saved, and so are the copies of them the app caches. They are only decrypted while the app answers a request. Whoever gets into the bucket, or a copy of it, sees nothing but file names, sizes, dates and the random ids of the households.
+
+It does not protect against someone who has the key, controls the running app or signs in as a person in the household.
+
+- **Keep a copy of `APP_KEY` somewhere safe, such as a password manager.** Without it the files cannot be read by anyone, logins included. Never run `key:generate` on the live site.
+- Files from before this was added are still read, and are encrypted when they are next saved. `php artisan bus:encrypt-files` does them all at once. Run it once after deploying, when nobody is making changes, because the command may not share the app's locks. It checks each file before replacing it and can be run again.
+- To go back to a release that cannot decrypt, run `php artisan bus:encrypt-files --undo` first.
+- To change the key, set the new one as `APP_KEY` and the old one as `APP_PREVIOUS_KEYS`, deploy, run `php artisan bus:encrypt-files`, then remove `APP_PREVIOUS_KEYS`. Anyone who has not opened the site since the change has to sign in again.
+- A file saved with another key gives an error and is never replaced.
 
 ## Get it on the R1
 
@@ -87,12 +97,13 @@ The R1 installs a creation by scanning a QR code that points at a URL. The R1 ha
 
 Deploy it to any host that runs Laravel and can give it a disk that survives a deploy. On Laravel Cloud that disk is an object storage bucket, because the app's own filesystem is wiped on every deploy.
 
-1. Create a Laravel Object Storage bucket and attach it to the environment. Make it **private** and mark it as the default disk. `people.json` holds everyone's password hash and the other files hold tokens and school details, and a public bucket would serve them all at public URLs. Visibility is fixed when the bucket is created.
+1. Create a Laravel Object Storage bucket and attach it to the environment. Make it **private** and mark it as the default disk. The files in it are [encrypted](#encryption), but a public bucket would still serve them all at public URLs. Visibility is fixed when the bucket is created.
 2. Set these environment variables:
 
    ```
    APP_ENV=production
    APP_DEBUG=false
+   APP_KEY=your-key
    APP_URL=https://your-host
    TFL_APP_KEY=your-key
    SESSION_DRIVER=cookie

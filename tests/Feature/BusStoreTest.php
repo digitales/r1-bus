@@ -94,5 +94,5 @@ it('waits for another change to finish before making its own', function () {
 
     Sleep::assertSleptTimes(1);
     expect($store->deviceToken())->toBe('token-token')
-        ->and(Storage::disk()->json('bus.json')['kept'])->toBeTrue();
+        ->and(savedJson('bus.json')['kept'])->toBeTrue();
 });

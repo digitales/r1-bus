@@ -127,7 +127,7 @@ it('moves everything when an email is approved again for another week', function
 
 it('links emails approved before this was kept', function () {
     approveEmail('a', '2026-10-02', ['week_commencing' => '2026-10-05', 'book' => ['text' => 'A made-up book']]);
-    $data = json_decode(Storage::disk('local')->get('school.json'), true);
+    $data = savedJson('school.json');
     unset($data['sources']);
     Storage::disk('local')->put('school.json', json_encode($data));
     cache()->flush();
@@ -203,7 +203,7 @@ it('lets a later email end a weekly reminder, but not drop its end by staying si
 
 it('keeps weekly reminders approved before last days were kept', function () {
     approveEmail('a', '2026-10-02', ['weekly' => [['weekday' => 'wednesday', 'title' => 'Return book pack']]]);
-    $data = json_decode(Storage::disk('local')->get('school.json'), true);
+    $data = savedJson('school.json');
     unset($data['emails']['a']['approved_on']);
 
     foreach (['time', 'detail', 'last_day'] as $key) {

@@ -214,7 +214,7 @@ it('invites someone, who picks a password and is signed in', function () {
 
     // Nobody can sign in with an address that was only invited.
     $this->post('/login', ['email' => 'gran@example.com', 'password' => ''])->assertSessionHasErrors();
-    expect(Storage::disk()->get('people.json'))->not->toContain(basename($link));
+    expect(json_encode(savedJson('people.json')))->not->toContain(basename($link));
 
     $this->get($link)->assertOk()->assertSee('gran@example.com');
     $this->post($link, ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');

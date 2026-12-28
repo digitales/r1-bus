@@ -28,6 +28,12 @@ final class Households
         'school.json' => 'school-store',
     ];
 
+    /** What the site saves for all of them. */
+    private const SHARED_FILES = [
+        'people.json' => 'people',
+        'inbound-addresses.json' => 'inbound-addresses',
+    ];
+
     public function __construct(private People $people, private CurrentHousehold $current) {}
 
     /**
@@ -84,6 +90,29 @@ final class Households
                 (new JsonFile($file, $cacheKey))->forget();
             }
         });
+    }
+
+    /**
+     * Every saved file with what it is called on the disk. Folders are looked
+     * up too, so one left behind by a household that is gone is not missed.
+     *
+     * @param  callable(JsonFile, string): void  $work
+     */
+    public function eachFile(callable $work): void
+    {
+        foreach (self::SHARED_FILES as $file => $cacheKey) {
+            $work(new JsonFile($file, $cacheKey, shared: true), $file);
+        }
+
+        $folders = array_map(basename(...), Storage::disk()->directories(rtrim(self::FOLDER, '/')));
+
+        foreach (array_unique([...$this->ids(), ...$folders]) as $id) {
+            $this->current->during($id, function () use ($id, $work) {
+                foreach (self::FILES as $file => $cacheKey) {
+                    $work(new JsonFile($file, $cacheKey), self::path($id).$file);
+                }
+            });
+        }
     }
 
     /**

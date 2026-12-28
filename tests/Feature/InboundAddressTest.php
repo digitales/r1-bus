@@ -8,7 +8,6 @@ use App\Livewire\InboundAddress;
 use App\School\SchoolStore;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 /** A second household, with one person who has signed in. */
@@ -102,7 +101,7 @@ it('stops an address working once it is replaced or its household is deleted', f
 
     app(Households::class)->delete($second);
     sendTo($new)->assertNotFound();
-    expect(Storage::get('inbound-addresses.json'))->not->toContain($second);
+    expect(savedJson('inbound-addresses.json')['tags'])->not->toHaveKey($second);
 });
 
 it('reads email from people in the household, but not from another one', function () {

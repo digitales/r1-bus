@@ -13,6 +13,7 @@ use App\Services\StopList;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -90,6 +91,14 @@ function makeAdmin(string $email = 'ross@example.com', string $password = 'corre
     app(People::class)->setOwner($email, Hash::make($password));
 
     return Auth::getProvider()->retrieveByCredentials(['email' => $email]);
+}
+
+/**
+ * What a saved file says, decrypted.
+ */
+function savedJson(string $path): array
+{
+    return json_decode(Crypt::decryptString(Storage::disk()->get($path)), true, flags: JSON_THROW_ON_ERROR);
 }
 
 /**
