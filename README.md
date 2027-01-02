@@ -76,6 +76,7 @@ A household is a group of people who share one set of stops, school details, rem
 - Each household has one organiser, who invites and removes the others at `/admin/people`. The owner also starts and deletes other households there. There is no public sign up.
 - An invitation is a link that works once, for three days. The person picks their own password with it. The site sends no email, so whoever made the link passes it on. A new link is also how a forgotten password is reset.
 - Each person's dashboard has its own random address to bookmark or add to a home screen. It is not a key: it asks for a login, and for anyone but its owner it answers 404, the same as an address that does not exist.
+- Each person picks how their own dashboard looks with the Style button on it: White and red, Loose Lace, Big and clear, Departure board or Picture. The choice is kept with their login in `people.json`. To add one, name it in `DashboardTheme`, style it under the same name in `app.css` and draw it in `theme-swatch.blade.php`.
 - A login lasts 30 days from the last visit.
 
 `JsonFile` asks `CurrentHousehold` whose file to use, so stores need no household passed to them. It is the household of whoever is signed in, or the one a device's token belongs to. With neither it throws, so new code that forgets to say fails instead of showing someone's data. Anything cached that holds a household's data has to go through `JsonFile` too, or have the household in its key. The first household's files are at the top of the disk and the others' are under `households/<id>/`.

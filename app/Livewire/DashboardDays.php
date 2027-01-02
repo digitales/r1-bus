@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Enums\DashboardTheme;
 use App\School\SchoolStore;
 use App\School\ScreenBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -13,6 +15,9 @@ use Livewire\Component;
  */
 class DashboardDays extends Component
 {
+    #[Locked]
+    public DashboardTheme $theme = DashboardTheme::DEFAULT;
+
     public function render(ScreenBuilder $screens, SchoolStore $store): View
     {
         // A household with no reader has nothing else to keep the promise to

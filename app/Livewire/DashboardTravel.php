@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Enums\DashboardTheme;
 use App\Exceptions\TflUnavailable;
 use App\Exceptions\TrainsUnavailable;
 use App\School\FirstSteps;
@@ -15,6 +16,7 @@ use App\Trains\TrainStore;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -24,6 +26,9 @@ use Livewire\Component;
 #[Lazy]
 class DashboardTravel extends Component
 {
+    #[Locked]
+    public DashboardTheme $theme = DashboardTheme::DEFAULT;
+
     private const BUSES = 3;
 
     /** At the stop the timeline is for right now. */

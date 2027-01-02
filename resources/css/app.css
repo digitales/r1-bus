@@ -27,6 +27,16 @@
     }
 }
 
+/*
+ * The dashboard themes, named in App\Enums\DashboardTheme and set on the body.
+ * Most of a theme is its colours and fonts, further down. These are for where
+ * the layout differs too.
+ */
+@custom-variant theme-large ([data-theme='large'] &);
+@custom-variant theme-board ([data-theme='board'] &);
+@custom-variant theme-cards (:is([data-theme='lace'], [data-theme='picture']) &);
+@custom-variant theme-two-columns (:is([data-theme='classic'], [data-theme='lace'], [data-theme='picture']) &);
+
 [x-cloak] {
     display: none !important;
 }
@@ -319,6 +329,260 @@
         &:focus-visible {
             outline: 2px solid var(--color-blue-600);
             outline-offset: 1px;
+        }
+    }
+
+    /*
+     * The dashboard. A theme gives the usual colours new values, so the same
+     * classes work in all of them: neutral-950 is the text and white is the page.
+     */
+    [data-theme='classic'] {
+        --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
+        --font-display: var(--font-sans);
+        --color-night: var(--color-neutral-950);
+        --color-night-deep: var(--color-neutral-800);
+
+        & .font-display,
+        & .dash-heading {
+            font-variation-settings: 'wdth' 115;
+        }
+    }
+
+    [data-theme='lace'] {
+        --color-page: #2a1a5e;
+        --color-white: var(--color-page);
+        --color-neutral-950: #fff;
+        --color-neutral-600: #ddd5f6;
+        --color-neutral-50: #3a2878;
+        --color-blue-600: var(--color-lace);
+        --color-amber-50: var(--color-blush);
+        --color-amber-950: var(--color-page);
+        --color-night: var(--color-lace);
+        --color-night-deep: #b9f7dc;
+    }
+
+    [data-theme='large'] {
+        --text-sm: 1rem;
+        --color-neutral-950: #000;
+        --color-neutral-600: #333;
+        --color-amber-800: #6b2d00;
+        --color-red-700: #a30d0d;
+    }
+
+    /* Everything here is sized in rem, so this makes all of it larger. */
+    html:has([data-theme='large']) {
+        font-size: 125%;
+    }
+
+    [data-theme='board'] {
+        --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
+        --font-display: var(--font-sans);
+        --text-sm: 1rem;
+        --color-white: #0c0c0d;
+        --color-neutral-950: #fff;
+        --color-neutral-600: #c9c9ce;
+        --color-neutral-50: #26262a;
+        --color-blue-600: #ffc933;
+        --color-amber-50: #ffc933;
+        --color-amber-950: #0c0c0d;
+        --color-amber-800: #ffc933;
+        --color-red-700: #ff9c8f;
+        --color-night: #ffc933;
+        --color-night-deep: #ffdc7a;
+    }
+
+    [data-theme='picture'] {
+        --color-white: #dff1fb;
+        --color-neutral-600: #3f4a55;
+    }
+
+    .dash-heading {
+        font-family: var(--font-display);
+        font-size: var(--text-xl);
+        line-height: --spacing(7);
+        font-weight: 600;
+        letter-spacing: var(--tracking-tight);
+
+        [data-theme='large'] & {
+            font-size: var(--text-2xl);
+            line-height: --spacing(8);
+            font-weight: 700;
+        }
+
+        [data-theme='board'] & {
+            font-size: var(--text-2xl);
+            line-height: --spacing(8);
+            font-variation-settings: 'wdth' 115;
+        }
+
+        [data-theme='lace'] & {
+            font-size: var(--text-2xl);
+            line-height: --spacing(7);
+            font-weight: 800;
+        }
+
+        [data-theme='picture'] & {
+            font-weight: 800;
+        }
+    }
+
+    .dash-route {
+        min-width: --spacing(14);
+        padding: --spacing(1) --spacing(2);
+        border-radius: var(--radius-md);
+        background: var(--color-bus);
+        color: #fff;
+        font-weight: 600;
+        line-height: --spacing(6);
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+
+        [data-theme='lace'] & {
+            background: var(--color-page);
+        }
+
+        [data-theme='large'] & {
+            font-size: var(--text-xl);
+            font-weight: 700;
+        }
+
+        [data-theme='board'] & {
+            padding-inline: 0;
+            background: none;
+            color: #ffc933;
+            font-size: var(--text-2xl);
+            text-align: left;
+        }
+    }
+
+    .dash-minutes {
+        font-size: var(--text-lg);
+        line-height: --spacing(6);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+
+        [data-theme='lace'] & {
+            font-family: var(--font-display);
+            font-size: var(--text-xl);
+            font-weight: 800;
+        }
+
+        [data-theme='large'] & {
+            font-size: var(--text-2xl);
+            line-height: --spacing(8);
+            font-weight: 700;
+        }
+
+        [data-theme='board'] & {
+            color: #ffc933;
+            font-size: var(--text-3xl);
+            line-height: --spacing(9);
+        }
+
+        [data-theme='picture'] & {
+            font-size: var(--text-2xl);
+            font-weight: 700;
+        }
+    }
+
+    .dash-places,
+    .dash-days {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: --spacing(8);
+
+        :is([data-theme='lace'], [data-theme='picture']) & {
+            gap: --spacing(4);
+        }
+
+        [data-theme='board'] & {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+            gap: --spacing(10) --spacing(14);
+        }
+    }
+
+    [data-theme='board'] .dash-days {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: --spacing(8);
+        border-top: 1px solid --alpha(var(--color-neutral-950) / 25%);
+        padding-top: --spacing(8);
+
+        & > p {
+            grid-column: 1 / -1;
+        }
+    }
+
+    [data-theme='lace'] .dash-card {
+        --color-white: #fff;
+        --color-neutral-950: var(--color-page);
+        --color-neutral-600: var(--color-page);
+        --color-blue-600: var(--color-page);
+        padding: --spacing(5) --spacing(6);
+        border-radius: 1.75rem;
+        background: #fff;
+        color: var(--color-page);
+
+        &[data-trains] {
+            --color-amber-50: #fff;
+            background: var(--color-blush);
+        }
+
+        &[data-today] {
+            --color-amber-50: #fff;
+            background: var(--color-shoe);
+        }
+    }
+
+    /* The stop for right now, or the first one saved. */
+    [data-theme='lace'] .dash-places > .dash-card:nth-of-type(1):not([data-trains]) {
+        background: var(--color-lace);
+    }
+
+    [data-theme='picture'] .dash-card {
+        --color-white: #fff;
+        padding: --spacing(5);
+        border-radius: 1.25rem;
+        background: #fff;
+    }
+
+    .way-here {
+        --vehicle: --spacing(24);
+        position: relative;
+        height: --spacing(19);
+        border-bottom: --spacing(3) solid #4b5560;
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset-inline: 0;
+            bottom: calc(-1 * --spacing(1.75));
+            border-top: 2px dashed #fff;
+        }
+
+        &[data-train]::after {
+            bottom: calc(-1 * --spacing(3));
+            height: --spacing(3);
+            border: 0;
+            background: repeating-linear-gradient(90deg, #c8ced5 0 4px, transparent 4px 14px);
+        }
+    }
+
+    .way-here-stop {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        height: --spacing(15);
+    }
+
+    .way-here-vehicle {
+        position: absolute;
+        bottom: 0;
+        left: calc(--spacing(7) + var(--away) * (100% - --spacing(7) - var(--vehicle)));
+        width: var(--vehicle);
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: left 1.5s ease-in-out;
         }
     }
 }
