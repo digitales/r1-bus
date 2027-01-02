@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ReaderAppController;
@@ -17,7 +16,7 @@ Route::middleware(['throttle:30,1,device', EnsureDeviceToken::class])
         Route::get('/arrivals', [DeviceController::class, 'arrivals'])->name('r1.arrivals');
     });
 
-Route::get('/', HomeController::class)->name('home');
+Route::view('/', 'home')->name('home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
