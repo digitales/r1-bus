@@ -8,6 +8,7 @@ it('shows the home page to anyone, with only made-up stops', function () {
 
     $this->get('/')
         ->assertOk()
+        ->assertSee("Where's Your Other Shoe", false)
         ->assertSee('The next bus or train, on a screen by the door')
         ->assertSee('Angel Station, Stop F')
         ->assertSee('Diverted at Example Street')
