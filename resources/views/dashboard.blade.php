@@ -4,7 +4,7 @@
 @section('body')
     <div class="isolate mx-auto min-h-dvh max-w-5xl px-4 pb-16 sm:px-6">
         <header class="flex items-center justify-between gap-4 py-4">
-            <a href="{{ route('dashboard') }}" aria-label="Your dashboard"><x-wordmark class="[&>svg]:text-bus" /></a>
+            <a href="{{ route('dashboard') }}" aria-label="Your dashboard"><x-wordmark /></a>
             <x-button :href="route('admin')" variant="ghost">Change things</x-button>
         </header>
 

@@ -28,7 +28,7 @@ If TfL stops answering, the app serves the last good result for up to 15 minutes
 
 ## The website
 
-- `/` is a public home page. Its screens are made up in `HomeController`, so keep real stops, times and school details out of it.
+- `/` is a public home page. Its times and email are made up in `home.blade.php`, so keep real stops, times and school details out of it.
 - `/d/<link>` is a person's own dashboard: the next buses and trains, and the days ahead. `/dashboard` leads to it. See [People and households](#people-and-households).
 - `/setup` takes a new household through its school, stops and travel times. Its organiser lands there after joining.
 - `/admin` shows what needs doing, the household's devices now or at a time you pick, and the next school day.

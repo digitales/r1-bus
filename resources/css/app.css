@@ -1,15 +1,30 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/grandstander/wght.css';
+/* Only for the drawings of the two devices. */
 @import '@fontsource-variable/mona-sans/wdth.css';
 @import 'tailwindcss';
 
 @theme {
-    --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-display--font-variation-settings: 'wdth' 115;
+    --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Grandstander Variable', ui-rounded, system-ui, sans-serif;
+    --font-device: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --color-night: #2a1a5e;
+    --color-night-deep: #1d1145;
+    --color-lace: #8cf0c4;
+    --color-shoe: #ff7a3d;
+    --color-blush: #ffd7e5;
     --color-bus: oklch(0.54 0.205 27);
     --color-bus-dark: oklch(0.45 0.175 27);
     --color-rabbit: #ff4d06;
     --color-paper: #eceeea;
     --color-ink: #1b1c1a;
+    --animate-sway: sway 2.4s ease-in-out 3;
+
+    @keyframes sway {
+        50% {
+            rotate: 3deg;
+        }
+    }
 }
 
 [x-cloak] {
@@ -28,6 +43,7 @@
 @layer components {
     .reader {
         container-type: inline-size;
+        font-family: var(--font-device);
         width: 100%;
     }
 
@@ -109,6 +125,7 @@
 
     .r1 {
         container-type: inline-size;
+        font-family: var(--font-device);
         width: 100%;
     }
 
@@ -303,18 +320,5 @@
             outline: 2px solid var(--color-blue-600);
             outline-offset: 1px;
         }
-    }
-
-    /* The times of day on the home page: each one shows its own screen. */
-    .day-panel {
-        display: none;
-    }
-
-    .day:has([value='0']:checked) .day-panel[data-day='0'],
-    .day:has([value='1']:checked) .day-panel[data-day='1'],
-    .day:has([value='2']:checked) .day-panel[data-day='2'],
-    .day:has([value='3']:checked) .day-panel[data-day='3'],
-    .day:has([value='4']:checked) .day-panel[data-day='4'] {
-        display: block;
     }
 }

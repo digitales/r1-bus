@@ -4,7 +4,7 @@
 @section('body')
     <main class="isolate flex min-h-dvh flex-col items-center px-6 py-[18vh]">
         <div class="w-full max-w-xs">
-            <x-wordmark class="[&>svg]:text-bus" />
+            <x-wordmark />
             @if ($person === null)
                 <h1 class="mt-8 font-display text-2xl font-semibold tracking-tight">This invitation has ended</h1>
                 <p class="mt-3 text-base/6 text-pretty text-neutral-600 sm:text-sm/6">Each one works once, for {{ App\Accounts\People::INVITE_DAYS }} days. Ask whoever sent it for a new one. If you have already picked a password, sign in with it.</p>

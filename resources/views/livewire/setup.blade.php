@@ -7,7 +7,7 @@
         <p class="text-base/6 text-neutral-600 sm:text-sm/6">Step {{ $step }} of {{ $last }}</p>
         <div class="mt-2 grid grid-cols-3 gap-1.5" aria-hidden="true">
             @for ($part = 1; $part <= $last; $part++)
-                <span @class(['h-1 rounded-full', 'bg-bus' => $part <= $step, 'bg-neutral-950/10' => $part > $step])></span>
+                <span @class(['h-1 rounded-full', 'bg-night' => $part <= $step, 'bg-neutral-950/10' => $part > $step])></span>
             @endfor
         </div>
     @endif

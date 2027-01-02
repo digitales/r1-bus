@@ -4,7 +4,7 @@
 @section('body')
     <main class="isolate flex min-h-dvh flex-col items-center px-6 py-[18vh]">
         <div class="w-full max-w-xs">
-            <a href="{{ route('home') }}" aria-label="Homepage"><x-wordmark class="[&>svg]:text-bus" /></a>
+            <a href="{{ route('home') }}" aria-label="Homepage"><x-wordmark /></a>
             <h1 class="mt-8 font-display text-2xl font-semibold tracking-tight">Sign in</h1>
             <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-5">
                 @csrf
