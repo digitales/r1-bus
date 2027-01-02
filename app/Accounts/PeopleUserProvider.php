@@ -2,6 +2,7 @@
 
 namespace App\Accounts;
 
+use App\Enums\DashboardTheme;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\UserProvider;
@@ -71,6 +72,7 @@ final class PeopleUserProvider implements UserProvider
             'household' => $person['household'],
             'organiser' => $person['organiser'],
             'owner' => $person['owner'],
+            'theme' => DashboardTheme::tryFrom($person['theme'] ?? '') ?? DashboardTheme::DEFAULT,
             'remember_token' => null,
         ]);
     }

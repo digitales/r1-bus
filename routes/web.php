@@ -30,6 +30,7 @@ Route::middleware([KeepPrivate::class, 'throttle:20,1,join'])->group(function ()
 
 Route::middleware([KeepPrivate::class, 'auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'mine'])->name('dashboard');
+    Route::post('/dashboard/theme', [DashboardController::class, 'theme'])->name('dashboard.theme');
     Route::get('/d/{link}', [DashboardController::class, 'show'])->name('dashboard.show');
     Route::view('/setup', 'setup')->name('setup');
     Route::view('/admin/people', 'people')->name('people');

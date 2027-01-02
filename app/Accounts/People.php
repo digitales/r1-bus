@@ -2,6 +2,7 @@
 
 namespace App\Accounts;
 
+use App\Enums\DashboardTheme;
 use App\Services\JsonFile;
 use Illuminate\Support\Str;
 
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
  * An invitation is a link that works once, for a few days. Only a hash of it
  * is kept, so reading the file does not let anyone use one.
  *
- * @phpstan-type Person array{id: string, email: string, password: ?string, session_key: string, link: ?string, household: string, organiser: bool, owner: bool, invite: ?array{hash: string, expires_at: int}}
+ * @phpstan-type Person array{id: string, email: string, password: ?string, session_key: string, link: ?string, household: string, organiser: bool, owner: bool, invite: ?array{hash: string, expires_at: int}, theme?: string}
  */
 final class People
 {
@@ -183,6 +184,19 @@ final class People
         });
 
         return $this->find($id)['link'];
+    }
+
+    public function saveTheme(string $id, DashboardTheme $theme): void
+    {
+        $this->change(function (array $people) use ($id, $theme) {
+            if (! isset($people[$id])) {
+                return null;
+            }
+
+            $people[$id]['theme'] = $theme->value;
+
+            return $people;
+        });
     }
 
     /**
