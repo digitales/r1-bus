@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>How's My Commute: live bus and train times on a screen by the door</title>
+    <title>Where's Your Other Shoe: live bus and train times on a screen by the door</title>
     <meta name="description" content="Live London buses and National Rail trains on a small screen by the door, and the school week when there is nothing to catch.">
     <meta name="theme-color" content="#c9201d">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -13,7 +13,7 @@
     <div class="day isolate overflow-hidden bg-bus text-white">
         <header class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5 lg:px-8">
             <a href="/" aria-label="Homepage"><x-wordmark /></a>
-            <a href="{{ route(auth()->check() ? 'dashboard' : 'login') }}" class="rounded-md px-3 py-2 text-base/6 font-medium ring-1 ring-white/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm/6">{{ auth()->check() ? 'Dashboard' : 'Sign in' }}</a>
+            <a href="{{ route(auth()->check() ? 'dashboard' : 'login') }}" class="shrink-0 rounded-md px-3 py-2 text-base/6 font-medium ring-1 ring-white/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm/6">{{ auth()->check() ? 'Dashboard' : 'Sign in' }}</a>
         </header>
 
         <main class="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-12 px-6 pt-10 pb-16 lg:grid-cols-[7fr_5fr] lg:px-8 lg:pt-14 lg:pb-24">
