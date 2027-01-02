@@ -177,6 +177,27 @@ test('offline is said below the picture, and in text in the app', function()
   has(h.draw(), 'Offline'); same(pictures(h), 0)
 end)
 
+test('larger buses are a picture only while the minutes are fresh', function()
+  local larger = { image = 'UE5H', text_size = 'large' }
+  local h = start(LOCK, larger)
+  same(h.requests[1].headers['X-Reader-Pictures'], 'buses')
+  lacks(h.draw(), 'Oxford Circus'); same(pictures(h), 1)
+  h.now = NOW + 91
+  has(h.draw(), 'Oxford Circus'); same(pictures(h), 0)
+  h = start(LOCK, nil, { files = cached(larger), reply = false, now = NOW + 30 })
+  has(h.draw(), 'Oxford Circus'); has(h.text, 'Offline'); same(pictures(h), 0)
+end)
+
+test('the bottom line is larger with larger text, when it fits', function()
+  local function foot(over)
+    local h = start(LOCK, over); h.draw()
+    return h.drawn[#h.drawn][5].font.name
+  end
+  same(foot({ footer = 'Buses 14:30' }), 'small')
+  same(foot({ footer = 'Buses 14:30', text_size = 'largest' }), 'medium')
+  same(foot({ footer = 'Old times, TfL is not answering', text_size = 'largest' }), 'small')
+end)
+
 test('an old picture is not shown on another day', function()
   local h = start(LOCK, nil, { files = cached(WEEK), reply = false, now = NOW + 86400 })
   has(h.draw(), 'No connection'); same(pictures(h), 0)

@@ -2,6 +2,7 @@
 
 namespace App\School;
 
+use App\Enums\TextSize;
 use App\Services\JsonFile;
 use App\Services\StopList;
 use Carbon\CarbonImmutable;
@@ -82,6 +83,16 @@ final class SchoolStore
     public function saveLayout(ScreenLayout $layout): void
     {
         $this->json->write(fn (array $data) => ['layout' => $layout->modules] + $data);
+    }
+
+    public function textSize(): TextSize
+    {
+        return TextSize::tryFrom($this->json->read()['text_size'] ?? '') ?? TextSize::Standard;
+    }
+
+    public function saveTextSize(TextSize $size): void
+    {
+        $this->json->write(fn (array $data) => ['text_size' => $size->value] + $data);
     }
 
     public function readerToken(): string

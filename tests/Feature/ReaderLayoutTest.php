@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TextSize;
 use App\Livewire\ReaderLayout;
 use App\School\SchoolStore;
 use App\School\ScreenLayout;
@@ -68,4 +69,19 @@ it('survives saving the settings', function () {
     $this->store->saveSettings(schoolSettings());
 
     expect(layoutOrder()[0])->toBe('dates');
+});
+
+it('saves the text size and sends it to the reader', function () {
+    $this->store->saveSettings(schoolSettings());
+    $this->travelTo(CarbonImmutable::parse('2026-10-05 10:00', 'Europe/London'));
+    $ask = fn () => $this->withToken($this->store->readerToken())->getJson('/api/reader/screen')->json();
+    $before = $ask();
+
+    Livewire::test(ReaderLayout::class)->assertDontSee('1.4.0')->call('resize', 'largest')->assertSee('Saved.')->assertSee('1.4.0');
+    $after = $ask();
+
+    expect($before['text_size'])->toBe('standard')->and($after['text_size'])->toBe('largest')->and($after['image'])->not->toBe($before['image']);
+
+    Livewire::test(ReaderLayout::class)->call('resize', 'gigantic');
+    expect($this->store->textSize())->toBe(TextSize::Largest);
 });

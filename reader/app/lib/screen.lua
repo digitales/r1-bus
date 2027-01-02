@@ -5,6 +5,7 @@ local M = {}
 local CONFIG, CACHE = 'howsmycommute.txt', 'screen.json'
 local W, H, X = 480, 800, 24
 local BUS_MAX_AGE = 180      -- old bus times are worse than none
+local BUS_PICTURE_AGE = 90   -- a picture cannot count its minutes down
 local RETRY = 300            -- seconds until the next try after a failed one
 
 local function read(ctx, name)
@@ -59,7 +60,8 @@ function M.fetch(ctx, config, done, day)
     return ctx.net:request({
       url = config.url .. (day and (config.url:find('?', 1, true) and '&' or '?') .. 'day=' .. day or ''),
       method = 'GET',
-      headers = { ['Authorization'] = 'Bearer ' .. config.token, ['Accept'] = 'application/json' },
+      headers = { ['Authorization'] = 'Bearer ' .. config.token, ['Accept'] = 'application/json',
+        ['X-Reader-Pictures'] = 'buses' },
       timeout_ms = 20000,
     }, function(_, resp)
       local status = type(resp) == 'table' and (tonumber(resp.status) or tonumber(resp.code)) or nil
@@ -230,7 +232,7 @@ local function draw_topics(g, F, topics, y, bottom)
 end
 
 -- The site sends the school screens as a picture, because text here is black only and stops at
--- 30 pixels. Returns false when it cannot be shown, and the text layout is drawn instead.
+-- 30 pixels. Buses come as one too when larger text is chosen there. Returns false when it cannot be shown, and the text layout is drawn instead.
 local shown, shown_from
 
 local function draw_picture(ctx, g, data)
@@ -247,8 +249,11 @@ end
 
 local function draw_footer(g, F, screen, problem, foot)
   rule(g, foot)
-  g:text(X, foot + 14, problem and 'Offline, trying again' or str(screen.footer) or '', { font = F.small })
-  g:text(W - X, foot + 14, 'Updated ' .. (str(screen.updated) or ''), { font = F.small, align = 'right' })
+  local left, right = problem and 'Offline, trying again' or str(screen.footer) or '', 'Updated ' .. (str(screen.updated) or '')
+  local larger = str(screen.text_size) and screen.text_size ~= 'standard'
+  local f = larger and width(F.medium, left) + width(F.medium, right) + 16 <= W - 2 * X and F.medium or F.small
+  g:text(X, foot + 14, left, { font = f })
+  g:text(W - X, foot + 14, right, { font = f, align = 'right' })
 end
 
 -- a notice that fills the screen
@@ -280,7 +285,9 @@ function M.draw(ctx, g, cache, problem, bottom)
   g:clear(0)
   -- In the app the buttons take the footer's place, so a failed refresh is only told in text.
   local in_app = bottom < H
-  if str(screen.image) and not (in_app and problem) and draw_picture(ctx, g, screen.image) then
+  -- Without a fresh answer the buses are drawn here instead, where the minutes count down.
+  local stale_buses = screen.mode == 'buses' and (problem or age > BUS_PICTURE_AGE)
+  if str(screen.image) and not (in_app and problem) and not stale_buses and draw_picture(ctx, g, screen.image) then
     if not in_app then draw_footer(g, F, screen, problem, bottom - 52) end
     return
   end

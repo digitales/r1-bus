@@ -546,6 +546,7 @@ final class ScreenBuilder
             'message' => null,
             'footer' => null,
             'source' => null,
+            'text_size' => $this->store->textSize()->value,
             'updated' => $this->clock(now()->getTimestamp()),
             'generated_at' => now()->getTimestamp(),
             'refresh_seconds' => $refresh,

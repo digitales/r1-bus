@@ -88,3 +88,53 @@ it('copes with emoji, accents and words wider than the screen', function () {
 it('leaves buses to the reader', function () {
     expect(app(ScreenImage::class)->png(['heading' => 'To Angel', 'subheading' => '', 'buses' => [['route' => '19']]]))->toBeNull();
 });
+
+/** Black pixels below the header, as a measure of how large the text is. */
+function inkOf(array $screen): int
+{
+    $picture = pictureOf($screen);
+    $ink = 0;
+
+    for ($y = 90; $y < 720; $y += 3) {
+        for ($x = 0; $x < 480; $x++) {
+            $ink += isBlack($picture, $x, $y) ? 1 : 0;
+        }
+    }
+
+    return $ink;
+}
+
+it('draws larger text for each larger size', function (array $screen) {
+    [$standard, $large, $largest] = array_map(fn (string $size) => inkOf(['text_size' => $size] + $screen), ['standard', 'large', 'largest']);
+
+    expect($large)->toBeGreaterThan($standard * 1.1)->and($largest)->toBeGreaterThan($large * 1.1);
+})->with([
+    'dates' => [['rows' => [['label' => 'Wed 7', 'text' => 'PE kit', 'detail' => 'In the blue bag', 'style' => 'plain']]]],
+    'a message' => [['mode' => 'idle', 'message' => 'Nothing extra to bring or remember.']],
+]);
+
+it('goes back to the size that fits when a larger one would leave something out', function () {
+    $rows = array_fill(0, 18, ['label' => 'Wed 7', 'text' => 'PE kit', 'detail' => null, 'style' => 'plain']);
+    $png = fn (string $size) => app(ScreenImage::class)->png(['mode' => 'day', 'heading' => 'Today', 'subheading' => '', 'rows' => $rows, 'text_size' => $size]);
+
+    expect($png('largest'))->toBe($png('standard'));
+});
+
+it('keeps an early finish on the page in every size', function (string $size) {
+    $long = ['text' => str_repeat('counting ', 20), 'detail' => str_repeat('again ', 40)];
+
+    expect(barRows(pictureOf([
+        'text_size' => $size,
+        'rows' => [...array_fill(0, 12, ['label' => 'Wed 7', 'text' => str_repeat('bring this ', 9), 'style' => 'plain']), ['label' => 'Fri 9', 'text' => 'School finishes', 'style' => 'alert']],
+        'topics' => array_map(fn (string $key) => ['key' => $key, 'label' => $key] + $long, ['book', 'phonics', 'maths']),
+    ])))->toBeGreaterThan(30);
+})->with(['large', 'largest']);
+
+it('draws larger buses, and never cuts a closed stop off the page', function () {
+    $buses = array_fill(0, 3, ['route' => '341', 'destination' => 'A Destination With Quite A Long Name', 'due_at' => 0, 'minutes' => 12]);
+    $warning = ['label' => '341', 'text' => 'This stop is closed until further notice', 'detail' => str_repeat('Use the next stop. ', 8), 'style' => 'alert'];
+    $picture = pictureOf(['mode' => 'buses', 'text_size' => 'largest', 'buses' => $buses, 'rows' => [$warning, $warning]]);
+
+    // The bars are whole: each ends before the page does.
+    expect(barRows($picture))->toBeGreaterThan(200)->and(isBlack($picture, 11, 719))->toBeFalse();
+});
