@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TextSize;
 use App\School\ReminderStore;
 use App\School\SchoolStore;
 use Carbon\CarbonImmutable;
@@ -378,4 +379,15 @@ it('gives the live screen for today and refuses a day that is not a date', funct
 
     readerDay('2026-10-05')->assertJsonPath('mode', 'buses');
     readerDay('tomorrow')->assertUnprocessable();
+});
+
+it('sends larger buses as a picture, but only to an app that can use one', function () {
+    $ask = fn (array $headers = []) => $this->withToken(app(SchoolStore::class)->readerToken())->withHeaders($headers)->getJson('/api/reader/screen');
+    $this->travelTo(CarbonImmutable::parse('2026-10-05 08:30', 'Europe/London'));
+    $ask(['X-Reader-Pictures' => 'buses'])->assertJsonPath('mode', 'buses')->assertJsonPath('image', null);
+
+    app(SchoolStore::class)->saveTextSize(TextSize::Large);
+
+    expect(base64_decode($ask(['X-Reader-Pictures' => 'buses'])->json('image')))->toStartWith("\x89PNG");
+    $ask(['X-Reader-Pictures' => ''])->assertJsonPath('mode', 'buses')->assertJsonPath('image', null);
 });

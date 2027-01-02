@@ -1,4 +1,21 @@
-<x-section title="School screen" hint="Drag the parts into the order you want. Two half-width parts in a row sit side by side. Changes save straight away." class="border-t-0! pt-0!">
+<div class="space-y-10">
+<x-section title="Text size" hint="For every screen on the X4 Pro. A busy week gets the largest text that still fits everything in, and larger buses and trains show fewer at a time." class="border-t-0! pt-0!">
+    <fieldset>
+        <legend class="sr-only">Text size</legend>
+        <div class="flex flex-wrap gap-2">
+            @foreach (App\Enums\TextSize::cases() as $choice)
+                <label wire:key="size-{{ $choice->value }}" class="flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-2 text-base/6 ring-1 ring-neutral-950/10 has-checked:ring-2 has-checked:ring-neutral-950 sm:text-sm/6">
+                    <input type="radio" name="size" value="{{ $choice->value }}" wire:click="resize('{{ $choice->value }}')" @checked($choice === $size) class="size-4 accent-neutral-950">
+                    {{ $choice->label() }}
+                </label>
+            @endforeach
+        </div>
+    </fieldset>
+    @if ($size !== App\Enums\TextSize::Standard)
+        <p class="mt-3 max-w-[62ch] text-base/6 text-pretty text-neutral-600 sm:text-sm/6">For larger buses the X4 Pro needs version 1.4.0 of the app or later. <a href="{{ route('reader.setup') }}" class="underline">Download and install it again</a> if yours is older. The other screens change without it.</p>
+    @endif
+</x-section>
+<x-section title="School screen" hint="Drag the parts into the order you want. Two half-width parts in a row sit side by side. Changes save straight away.">
     <div class="flex flex-wrap items-start gap-x-12 gap-y-8">
         <div class="min-w-0 flex-1 basis-80">
             <ul role="list" wire:sort="move" class="space-y-2">
@@ -48,3 +65,4 @@
         </div>
     </div>
 </x-section>
+</div>

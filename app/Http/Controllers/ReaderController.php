@@ -17,7 +17,10 @@ class ReaderController extends Controller
         // Without a day it is the live screen, which is all the lock screen asks for.
         $day = $request->validate(['day' => ['nullable', ...NearbyDates::rules()]])['day'] ?? null;
         $screen = $screens->onDay(CarbonImmutable::now(), $day === null ? null : CarbonImmutable::parse($day));
-        $png = $image->png($screen);
+        // An app from before 1.4.0 would leave old minutes on the screen when it goes
+        // offline. It gets no picture of the buses, and draws them in its own size.
+        $drawn = $screen['mode'] !== 'buses' || $request->header('X-Reader-Pictures') === 'buses';
+        $png = $drawn ? $image->png($screen) : null;
 
         // There is no scheduler, so the reader's visits keep the promise to delete
         // old emails. A failure here must not cost the reader its screen.

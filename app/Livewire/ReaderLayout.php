@@ -2,13 +2,15 @@
 
 namespace App\Livewire;
 
+use App\Enums\TextSize;
 use App\School\SchoolStore;
 use App\School\ScreenLayout;
 use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * Orders the parts of the school week screen. Each change is saved at once.
+ * Orders the parts of the school week screen and sets the size of the text on
+ * every screen. Each change is saved at once.
  */
 class ReaderLayout extends Component
 {
@@ -24,6 +26,14 @@ class ReaderLayout extends Component
         $this->save($store, $store->layout()->toggle($id, $setting));
     }
 
+    public function resize(SchoolStore $store, string $size): void
+    {
+        if ($size = TextSize::tryFrom($size)) {
+            $store->saveTextSize($size);
+            $this->saved = true;
+        }
+    }
+
     public function startAgain(SchoolStore $store): void
     {
         $this->save($store, ScreenLayout::from(null));
@@ -37,7 +47,8 @@ class ReaderLayout extends Component
             'modules' => $layout->modules,
             'names' => ScreenLayout::MODULES,
             'changed' => $layout->modules !== ScreenLayout::from(null)->modules,
-            'example' => ['modules' => $layout->shown()] + ScreenLayout::EXAMPLE,
+            'size' => $store->textSize(),
+            'example' => ['modules' => $layout->shown(), 'text_size' => $store->textSize()->value] + ScreenLayout::EXAMPLE,
         ]);
     }
 

@@ -1,7 +1,10 @@
 @props(['screen', 'example' => false])
 {{-- Draws what App\School\ScreenBuilder returns, the way the lock screen reader does. --}}
 <div {{ $attributes->class('reader') }}>
-    @php($picture = app(App\School\ScreenImage::class)->png($screen, $example))
+    @php
+        $picture = app(App\School\ScreenImage::class)->png($screen, $example);
+        $larger = ($screen['text_size'] ?? 'standard') !== 'standard';
+    @endphp
     <div class="reader-screen" @if ($picture) data-picture @endif>
         @if ($picture)
             <img src="data:image/png;base64,{{ base64_encode($picture) }}" alt="" width="480" height="720" class="reader-picture">
@@ -57,7 +60,7 @@
         </div>
         </div>
 
-        <div class="reader-rule reader-small flex justify-between pt-[calc(12*var(--u))]">
+        <div @class(['reader-rule flex justify-between pt-[calc(12*var(--u))]', 'reader-small' => ! $larger])>
             <span>{{ $screen['footer'] ?? '' }}</span>
             <span>Updated {{ $screen['updated'] }}</span>
         </div>
